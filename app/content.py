@@ -118,11 +118,12 @@ ER_KEY_POINTS = [
     "Every deadline change recorded in two history tables",
 ]
 
-# ---- Text from the final report (replace the bracketed placeholders) ----
+# ---- Text from the final report (blank values show only their headings) ----
+# Part 12: add each answer (left blank, only the heading shows).
 NOSQL = {
-    "why_relational": "[From Part 12: why the relational model fits the core data]",
-    "candidate": "[From Part 12: which data could be non-relational, and which model]",
-    "tradeoff": "[From Part 12: the advantage or disadvantage compared with the relational design]",
+    "why_relational": "",
+    "candidate": "",
+    "tradeoff": "",
 }
 
 # Part 14: add each answer as the second value (left blank, only the heading shows).

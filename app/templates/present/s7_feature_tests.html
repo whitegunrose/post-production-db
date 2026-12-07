@@ -20,9 +20,9 @@
 <div class="panel">
   <p class="label">Part 12 · NoSQL considerations</p>
   <div class="grid3" style="font-size: 16px">
-    <div><strong>Why relational fits</strong><br><span class="placeholder">{{ nosql.why_relational }}</span></div>
-    <div><strong>What could be non-relational</strong><br><span class="placeholder">{{ nosql.candidate }}</span></div>
-    <div><strong>The trade-off</strong><br><span class="placeholder">{{ nosql.tradeoff }}</span></div>
+    <div><strong>Why relational fits</strong>{% if nosql.why_relational %}<br><span>{{ nosql.why_relational }}</span>{% endif %}</div>
+    <div><strong>What could be non-relational</strong>{% if nosql.candidate %}<br><span>{{ nosql.candidate }}</span>{% endif %}</div>
+    <div><strong>The trade-off</strong>{% if nosql.tradeoff %}<br><span>{{ nosql.tradeoff }}</span>{% endif %}</div>
   </div>
 </div>
 {% endblock %}
