@@ -1,0 +1,29 @@
+{% extends "present/_frame.html" %}
+{% from "present/_m.html" import rtable %}
+{% block screen %}
+<h1 class="headline" style="font-size: clamp(44px, 4.4vw, 72px)">Questions?</h1>
+<div class="fill" style="display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; min-height: 0">
+  <section style="display: flex; flex-direction: column; gap: 12px; min-height: 0">
+    <form method="post" style="display: flex; flex-direction: column; gap: 10px">
+      <label for="sql" class="label" style="margin: 0">Ask the database anything</label>
+      <textarea id="sql" name="sql" rows="5" style="font: 16px/1.5 var(--mono); padding: 12px 14px; border-radius: 10px; border: 1px solid #cfccc5" placeholder="SELECT * FROM SHOT WHERE ShotStatus = 'Review';">{{ sql }}</textarea>
+      <div class="row"><button class="btn btn-dark" type="submit">Run</button><span class="meta" style="margin: 0">Ctrl/⌘ + Enter to run. Changes are saved; Reset database (in Explore) undoes them.</span></div>
+    </form>
+    <div style="flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px">
+      {% for r in results %}<div><pre class="code" style="font-size: 13px">{{ r.sql }}</pre>{{ rtable(r, small=True) }}</div>{% endfor %}
+    </div>
+  </section>
+  <aside class="panel" style="display: flex; flex-direction: column; gap: 10px; align-self: start">
+    <p class="label" style="margin: 0">Jump to</p>
+    <a class="btn" href="{{ url_for('schema') }}">ER diagram and schema</a>
+    <a class="btn" href="{{ url_for('tables') }}">Tables and data</a>
+    <a class="btn" href="{{ url_for('queries') }}">All 8 queries</a>
+    <a class="btn" href="{{ url_for('performance') }}">Indexes and EXPLAIN</a>
+    <a class="btn" href="{{ url_for('validation') }}">Validation tests</a>
+    <a class="btn" href="{{ url_for('start') }}">Back to start</a>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>document.getElementById('sql').addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); this.form.submit(); } });</script>
+{% endblock %}

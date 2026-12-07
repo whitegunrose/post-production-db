@@ -1,0 +1,13 @@
+{% macro cell(v) -%}{%- if v is none -%}<span class="null">NULL</span>{%- else -%}{{ v }}{%- endif -%}{%- endmacro %}
+{% macro rtable(r, small=False, empty='No rows returned.') -%}
+  {% if r.error %}
+    <div class="err"><strong>MySQL error {{ r.error.code }}</strong> — {{ r.error.message }}{% if r.error.meaning %}<br><span>{{ r.error.meaning }}</span>{% endif %}</div>
+  {% elif r.columns %}
+    <div class="twrap"><table class="t {{ 'small' if small }}">
+      <thead><tr>{% for c in r.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in r.rows %}<tr>{% for v in row %}<td>{{ cell(v) }}</td>{% endfor %}</tr>{% endfor %}
+      {% if not r.rows %}<tr><td colspan="{{ r.columns|length }}" class="muted">{{ empty }}</td></tr>{% endif %}</tbody>
+    </table></div>
+    <p class="meta">{{ r.rowcount }} row(s) · {{ r.ms }} ms</p>
+  {% else %}<p class="meta">OK — {{ r.rowcount }} row(s) affected</p>{% endif %}
+{%- endmacro %}

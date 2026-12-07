@@ -1,0 +1,58 @@
+{% extends "present/_frame.html" %}
+{% macro timeline(entry, title, who) %}
+  <div class="panel" style="display: flex; flex-direction: column; gap: 10px">
+    <div class="row" style="justify-content: space-between; align-items: baseline"><h2 style="margin: 0">{{ title }}</h2><span class="muted" style="font-size: 15px">{{ who }}</span></div>
+    <div class="steps">
+    {% for s in entry.log.steps if s.label != 'Begin' %}
+      {% set waited = (s.ms is defined and s.ms > 400) %}
+      {% set cls = 's-bad' if (s.error or s.label == 'ROLLBACK') else ('s-good' if s.label == 'COMMIT' else ('s-wait' if waited else 's-ok')) %}
+      {% if s.label == 'COMMIT' and double %}{% set cls = 's-bad' %}{% endif %}
+      <div class="step {{ cls }}">
+        <span class="at">{{ s.at }}</span>
+        <div><b>{{ s.label }}{% if waited %} · waited {{ (s.ms / 1000)|round(1) }} s{% endif %}{% if 'Check' in s.label and s.rows is not none %} · found {{ s.rows|length }}{% endif %}</b>
+          <small class="oneline" title="{{ s.sql if s.sql else s.note }}">{{ s.note if s.note else s.sql }}</small></div>
+      </div>
+    {% endfor %}
+    </div>
+  </div>
+{% endmacro %}
+{% block screen %}
+<div class="row" style="justify-content: space-between; align-items: flex-end">
+  <h1 class="headline" style="margin: 0">One room, two bookings, one second apart</h1>
+  <form method="post" class="row">
+    <div class="toggle" role="radiogroup" aria-label="Mode">
+      <label><input type="radio" name="mode" value="safe" {{ 'checked' if mode == 'safe' }}><span>Safe (locks)</span></label>
+      <label class="unsafe"><input type="radio" name="mode" value="unsafe" {{ 'checked' if mode == 'unsafe' }}><span>Unsafe (no locks)</span></label>
+    </div>
+    <button class="btn btn-dark" type="submit" id="run">▶ Run race</button>
+  </form>
+</div>
+{% if race %}
+  <div class="grid2">
+    {{ timeline(race.a, 'Tab A', 'Avery Chen · Dec 9, ' ~ R.a.start ~ '–' ~ R.a.end) }}
+    {{ timeline(race.b, 'Tab B', 'Jordan Patel · Dec 9, ' ~ R.b.start ~ '–' ~ R.b.end) }}
+  </div>
+  {% if double %}
+    <div class="err" style="font-size: 18px"><strong>Result: the Screening Room is double-booked.</strong> Both checks ran before either booking was saved, so both saw "no conflict." This is the race condition the lock prevents.</div>
+  {% else %}
+    <div class="okbox" style="font-size: 18px"><strong>Result: one booking saved, the second refused.</strong> {% if mode == 'safe' %}<code>SELECT … FOR UPDATE</code> made Tab B wait until Tab A committed, so B saw A's booking and rolled back.{% endif %}</div>
+  {% endif %}
+  <p class="meta">The demo bookings were deleted afterwards, so the race can be run again.</p>
+{% else %}
+  <div class="grid2 fill">
+    <div class="panel big">
+      <p class="label">The operation · Screening Room, Dec 9</p>
+      <p style="margin: 0 0 10px">Booking a room is a transaction: <strong>lock the room</strong>, <strong>check for an overlapping booking</strong>, then <strong>insert</strong> and <strong>COMMIT</strong>. If any step fails, everything rolls back.</p>
+      <p style="margin: 0">Tab A books 10:00–12:00. One second later, Tab B books 10:30–11:30. Each pauses {{ R.hold }} s between checking and saving, like a slow form or network.</p>
+    </div>
+    <div class="panel big">
+      <p class="label">The concurrency problem</p>
+      <p style="margin: 0">Without a lock, both transactions check before either one saves. Both see an empty slot, and the room ends up double-booked. Choose a mode and press <strong>Run race</strong>.</p>
+    </div>
+  </div>
+{% endif %}
+<p class="meta"><a href="{{ url_for('transactions') }}#deadline" target="_blank" rel="noopener">Second example: extend a deadline (COMMIT, ROLLBACK, or a CHECK failure that undoes both steps) →</a></p>
+{% endblock %}
+{% block scripts %}
+<script>document.querySelector('form[method=post]').addEventListener('submit', function () { var b = document.getElementById('run'); b.textContent = 'Running…'; b.disabled = true; });</script>
+{% endblock %}

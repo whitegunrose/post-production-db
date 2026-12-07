@@ -1,0 +1,33 @@
+{% extends "present/_frame.html" %}
+{% block screen %}
+<h1 class="headline">How the database connects, what changed, and who built it</h1>
+<div class="grid3 fill">
+  <div class="panel" style="display: flex; flex-direction: column; gap: 12px">
+    <p class="label" style="margin: 0">Part 13 · Integration</p>
+    <h2 style="margin: 0">This website is the integration example</h2>
+    <ul class="points" style="font-size: 16px">
+      <li><strong>Import:</strong> a data wrangler's CSV ingest manifest goes into ASSET. Every row is validated, then all rows insert in one transaction.</li>
+      <li><strong>Export:</strong> any table, view or query as CSV.</li>
+      <li><strong>API:</strong> <code>GET /api/shot-progress</code> returns JSON.</li>
+      <li><strong>Safety:</strong> parameterized queries, input validation, and constraints as the last line of defense.</li>
+    </ul>
+    <form method="post" style="margin-top: auto"><button class="btn btn-p" type="submit" style="width: 100%; justify-content: center">Import a manifest with one bad row</button></form>
+    {% if report %}
+      <div class="{{ 'okbox' if report.outcome in ('committed', 'dry_run') else 'err' }}" style="font-size: 15px">
+        <strong>{{ {'rejected_database': 'Rejected by MySQL · all 3 rows rolled back', 'rejected_validation': 'Rejected by input validation', 'committed': 'Imported'}[report.outcome] }}</strong>
+        {% for e in report.errors %}<br>{{ e.split(' — ')[0] }}: project 99 doesn't exist (foreign key){% endfor %}
+      </div>
+    {% endif %}
+  </div>
+  <div class="panel">
+    <p class="label">Part 14 · Design evolution</p>
+    <table class="t small"><tbody>{% for k, v in reflection %}<tr><td><strong>{{ k }}</strong><br><span class="placeholder">{{ v }}</span></td></tr>{% endfor %}</tbody></table>
+  </div>
+  <div class="panel">
+    <p class="label">Part 15 · Team contributions</p>
+    <table class="t small"><tbody>
+    {% for m in team %}<tr><td><span class="dot" style="display: inline-block; background: {{ m.color }}"></span> <strong>{{ m.name }}</strong> <span class="muted">· {{ m.parts }}</span><br><span class="placeholder">{{ m.text }}</span></td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</div>
+{% endblock %}

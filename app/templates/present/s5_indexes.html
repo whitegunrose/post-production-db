@@ -1,0 +1,37 @@
+{% extends "present/_frame.html" %}
+{% from "present/_m.html" import rtable %}
+{% block screen %}
+<h1 class="headline">Indexes chosen for the searches people actually run</h1>
+<div class="fill" style="display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; min-height: 0">
+  <aside style="display: flex; flex-direction: column; gap: 12px">
+    <p class="label" style="margin: 0">Part 7 · Workload indexes</p>
+    {% for x in indexes %}
+      <a href="?index={{ x.name }}&target={{ x.default_target }}" class="panel" style="text-decoration: none; color: inherit; padding: 14px 16px; {{ 'border: 2px solid var(--p); background: var(--p-tint)' if sel and x.name == sel.name }}">
+        <code style="font-size: 15px">{{ x.name }}</code>
+        <p style="margin: 6px 0 4px; font-weight: 700">{{ x.table|upper }}({{ x.columns }})</p>
+        <p style="margin: 0; font-size: 14px; line-height: 1.4; color: #44474d">{{ x.purpose }}</p>
+      </a>
+    {% endfor %}
+    <p class="meta">MySQL already indexes every primary key, UNIQUE key and foreign key. These three are added on purpose.</p>
+  </aside>
+  <section style="display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0">
+    <div class="row" style="justify-content: space-between">
+      <p class="label" style="margin: 0">Part 8 · EXPLAIN before and after <code>{{ sel.name }}</code></p>
+      <form method="get" class="row" style="gap: 8px">
+        <input type="hidden" name="index" value="{{ sel.name }}">
+        <select name="target" onchange="this.form.submit()" style="font: 15px var(--sans); height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #cfccc5; max-width: 420px">
+          {% for t in targets %}<option value="{{ t.key }}" {{ 'selected' if t.key == target.key }}>{{ t.label[:60] }}</option>{% endfor %}
+        </select>
+      </form>
+    </div>
+    <pre class="code" style="font-size: 13px; max-height: 150px">{{ target.sql }}</pre>
+    {% if compare %}
+    <div class="grid2">
+      <div><h2>Without the index</h2>{{ rtable(compare.before, small=True) }}</div>
+      <div><h2>With the index</h2>{{ rtable(compare.after, small=True) }}</div>
+    </div>
+    <p class="meta" style="font-size: 14px; margin: 0"><code>type</code>: <code>ALL</code> = full table scan, <code>range</code> = index range scan, <code>ref</code> = index lookup. <code>key</code> = the index chosen; <code>rows</code> = rows MySQL expects to read. On very small tables MySQL may still choose a full scan (cost-based).</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

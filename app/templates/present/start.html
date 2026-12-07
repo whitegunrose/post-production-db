@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post Production DB · COMP 440 Team 1</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='fonts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='present.css') }}">
+</head>
+<body class="start">
+<div class="start-wrap">
+  <div class="start-head">
+    <div class="row">
+      <div class="mark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="#D9902B"/></svg></div>
+      <strong style="font-size: 16px; letter-spacing: .02em">{{ c.PROJECT.team }}</strong>
+    </div>
+    <a class="btn" href="{{ url_for('overview') }}">Explore mode (all pages)</a>
+  </div>
+
+  <div>
+    <h1>{{ c.PROJECT.title }}</h1>
+    <p class="lead">A live MySQL database that tracks clients, projects, shots, versions, media assets, room bookings and every deadline change for a post-production facility.</p>
+  </div>
+
+  <div class="people">
+    {% for p in presenters %}
+    <div class="person">
+      <div class="bar" style="background: {{ p.color }}"></div>
+      <div class="body">
+        <h2>{{ p.name }}</h2>
+        <p class="sub">{{ p.parts }} · {{ '%d:%02d'|format(p.budget // 60, p.budget % 60) }}</p>
+        <ol>{% for n, t in p.part_list %}<li><b style="color: {{ p.ink }}">{{ n }}</b><span>{{ t }}</span></li>{% endfor %}</ol>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="start-foot">
+    <div class="figs">
+      <div><b>{{ tables }}</b><span>tables</span></div>
+      <div><b>{{ rows }}</b><span>rows of sample data</span></div>
+      <div><b>{{ queries }}</b><span>demonstration queries</span></div>
+      <div><b>{{ tests }}</b><span>validation tests</span></div>
+    </div>
+    <div class="row">
+      <span class="muted" style="font-size: 15px">9 screens · 9:30 · ← → to move · F for full screen</span>
+      <a class="btn btn-dark" style="height: 56px; font-size: 18px; padding: 0 26px" href="{{ first_screen }}" id="go">Start presentation →</a>
+    </div>
+  </div>
+</div>
+<script>
+  // Starting the presentation resets every presenter's countdown.
+  document.getElementById('go').addEventListener('click', function () {
+    try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('ppdb-timer-') === 0) sessionStorage.removeItem(k); }); } catch (e) {}
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') document.getElementById('go').click(); });
+</script>
+</body>
+</html>

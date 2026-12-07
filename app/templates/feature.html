@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import result_table, sql %}
+{% block title %}Advanced Feature{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Part 10 · Advanced / Modern SQL or Database Feature</p>
+  <h1>View: SHOT_PROGRESS <span class="badge badge-draft">Draft</span></h1>
+  <p class="lead">One place for coordinators to see every shot's status, deadline, lateness and latest version, without writing the joins and subqueries each time.</p>
+</header>
+{% for v in views %}
+<section class="card">
+  <h2>Definition</h2>
+  {{ sql(v.sql) }}
+  <h2>Live output: <code>SELECT * FROM {{ v.name }}</code></h2>
+  {{ result_table(v.result) }}
+  <p class="hint">The view stores no data. It's re-computed every time it's queried, so it's always current. Try it: extend a deadline on the <a href="{{ url_for('transactions') }}#deadline">Transactions</a> page or add a version on the <a href="{{ url_for('table_view', name='VERSION') }}">VERSION</a> table, then come back here.
+  The same view is also served as JSON at <a href="{{ url_for('api_shot_progress') }}"><code>/api/shot-progress</code></a>.</p>
+</section>
+{% endfor %}
+
+<section class="card">
+  <h2>Additional CHECK constraints <span class="badge badge-draft">Draft</span></h2>
+  <p>These enforce rules from the Phase 3 "Rules Requiring Later Validation" table that a single row can check by itself.</p>
+  {{ result_table(checks) }}
+  <details><summary>SQL (sql/02_constraints.sql)</summary>{{ sql(constraints_sql) }}</details>
+</section>
+{% endblock %}

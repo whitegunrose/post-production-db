@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sql %}
+{% block title %}Integration{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Part 13 · Database Integration</p>
+  <h1>Exchanging data with other systems</h1>
+  <p class="lead">This website is itself an application that talks to the MySQL database. Below: a CSV import from a data wrangler's ingest manifest, CSV exports for reporting tools, and a small JSON API.</p>
+</header>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>How this site talks to MySQL</h2>
+    <ol>
+      <li><strong>Input validation:</strong> the server checks each value before anything reaches MySQL (required fields, numbers, dates, 64-character checksums).</li>
+      <li><strong>Parameterized queries:</strong> values are sent separately from the SQL text with <code>%s</code> placeholders, so input can never change the query (prevents SQL injection).</li>
+      <li><strong>Transactions:</strong> multi-row or multi-table changes run inside <code>START TRANSACTION … COMMIT / ROLLBACK</code>.</li>
+      <li><strong>Constraints as the last line of defense:</strong> if a bad value gets past validation, MySQL's keys and constraints still reject it, and the site shows the error.</li>
+      <li><strong>Results back to the user:</strong> rows are returned as HTML tables, CSV files or JSON.</li>
+    </ol>
+    <p>The booking insert from this site's own code (<code>app/main.py</code>):</p>
+    {{ sql(code) }}
+  </section>
+
+  <section class="card">
+    <h2>Import: asset ingest manifest (CSV → ASSET)</h2>
+    <p>A data wrangler's ingest tool exports a CSV of new files. The import validates every row first, then inserts all rows in <strong>one transaction</strong>. If any row fails, none are saved.</p>
+    <p>Sample files:
+      <a href="{{ url_for('sample_csv', kind='good') }}">valid</a> ·
+      <a href="{{ url_for('sample_csv', kind='bad') }}">fails validation</a> ·
+      <a href="{{ url_for('sample_csv', kind='bad_fk') }}">fails a foreign key</a></p>
+    <form method="post" action="{{ url_for('integration_import') }}" enctype="multipart/form-data" class="stack">
+      <input type="file" name="file" accept=".csv,text/csv">
+      <label class="check"><input type="checkbox" name="dry_run"> Dry run (validate and insert, then ROLLBACK)</label>
+      <button class="primary">Import CSV</button>
+    </form>
+    {% if report %}
+      <div class="import-report {{ 'card-ok' if report.outcome in ('committed', 'dry_run') else 'card-error' }}">
+        <h3>{{ {'committed': 'Imported and committed', 'dry_run': 'Dry run succeeded, rolled back', 'rejected_validation': 'Rejected by input validation (nothing sent to MySQL)', 'rejected_database': 'Rejected by MySQL, whole import rolled back', None: 'Not imported'}[report.outcome] }}</h3>
+        <p class="muted">{{ report.file }} · {{ report.rows }} data row(s)</p>
+        {% if report.steps %}<ul>{% for s in report.steps %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+        {% if report.errors %}<ul class="error-text">{% for e in report.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        {% if report.outcome == 'committed' %}<p><a href="{{ url_for('table_view', name='ASSET') }}">View the ASSET table →</a></p>{% endif %}
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Export: CSV for reporting tools</h2>
+    <p>Any table or view can be downloaded as CSV for Excel, Google Sheets or an analytics tool:</p>
+    <ul class="cols">{% for t in tables %}<li><a href="{{ url_for('export_table', name=t.name) }}">{{ t.label }}.csv</a>{% if t.type == 'VIEW' %} <span class="muted">view</span>{% endif %}</li>{% endfor %}</ul>
+    <p>Each query on the <a href="{{ url_for('queries') }}">SQL Queries</a> page also has its own CSV export.</p>
+  </section>
+  <section class="card">
+    <h2>API: JSON for other applications</h2>
+    <p>A pipeline script (for example, a technical director's tool) could request data as JSON:</p>
+    <ul>
+      <li><a href="{{ url_for('api_shot_progress') }}"><code>GET /api/shot-progress</code></a> — every shot's status, from the SHOT_PROGRESS view</li>
+      <li><a href="{{ url_for('api_project', project_id=1) }}"><code>GET /api/projects/1</code></a> — one project with its clients and shots</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

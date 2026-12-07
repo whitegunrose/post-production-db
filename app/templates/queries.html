@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import result_table, sql, draft %}
+{% block title %}SQL Queries{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Part 6 · SQL Query Demonstration</p>
+  <h1>Demonstration queries</h1>
+  <p class="lead">Every query below was just run against MySQL. They're read from <code>sql/06_queries.sql</code>: edit that file and refresh to change them.</p>
+</header>
+
+<section class="card">
+  <h2>Requirement coverage</h2>
+  <table class="data compact"><tbody>
+  {% for c in coverage %}
+    <tr><td><span class="pill {{ 'pill-pass' if c.ok else 'pill-fail' }}">{{ 'Met' if c.ok else 'Missing' }}</span></td><th>{{ c.label }}</th>
+      <td>{% for n in c.nums %}<a href="#q{{ n }}">Q{{ n }}</a>{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+  {% endfor %}
+  </tbody></table>
+  <nav class="jump">{% for q in items %}<a href="#q{{ q.num }}">Query {{ q.num }}</a>{% endfor %}</nav>
+</section>
+
+{% for q in items %}
+<section class="card query" id="q{{ q.num }}">
+  <div class="card-head">
+    <h2>Query {{ q.num }} {{ draft(q.question) }}</h2>
+    <a href="{{ url_for('query_csv', num=q.num) }}">Export CSV</a>
+  </div>
+  <p class="question">{{ q.question|strip_draft }}</p>
+  <p class="features">{{ q.features }}</p>
+  <div class="split">
+    <div>{{ sql(q.statement) }}</div>
+    <div>{{ result_table(q.result) }}</div>
+  </div>
+  <p class="links"><a href="{{ url_for('performance_explain', target=q.num) }}">See how MySQL runs it (EXPLAIN) →</a></p>
+</section>
+{% endfor %}
+{% endblock %}

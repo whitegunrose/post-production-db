@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Tables & Data{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Part 5 · MySQL Implementation and Sample Data</p>
+  <h1>Tables and sample data</h1>
+  <p class="lead">Open a table to browse its rows, add a row, or delete one. Every change goes straight to MySQL, and rejected changes show MySQL's actual error.</p>
+</header>
+<section class="card">
+  <table class="data">
+    <thead><tr><th>Table</th><th>Primary key</th><th>Rows</th><th></th></tr></thead>
+    <tbody>
+    {% for t in tables %}
+      <tr><td><a href="{{ url_for('table_view', name=t.name) }}"><strong>{{ t.label }}</strong></a></td><td><code>{{ t.pk }}</code></td><td>{{ t.count }}</td>
+      <td class="right"><a href="{{ url_for('export_table', name=t.name) }}">CSV</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

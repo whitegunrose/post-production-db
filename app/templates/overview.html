@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Part 1 · Final Project Overview and Requirements</p>
+  <h1>{{ c.PROJECT.title }}</h1>
+  <p class="lead">{{ c.PROJECT.team }} — {{ c.PROJECT.members|join(', ') }}</p>
+</header>
+
+<div class="grid-2">
+  <section class="card"><h2>Real-world problem</h2><p>{{ c.PROJECT.problem }}</p></section>
+  <section class="card"><h2>Purpose of the database</h2><p>{{ c.PROJECT.purpose }}</p></section>
+</div>
+
+<section class="card">
+  <h2>Live database</h2>
+  <p class="muted">Row counts read from MySQL {{ version }} right now.</p>
+  <div class="stat-grid">
+    {% for name, n in counts %}
+      <a class="stat" href="{{ url_for('table_view', name=name) }}"><span class="stat-n">{{ n }}</span><span class="stat-l">{{ name|breakable }}</span></a>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Primary users</h2>
+    <table class="data compact"><tbody>
+      {% for u, need in c.USERS %}<tr><th>{{ u }}</th><td>{{ need }}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  <section class="card">
+    <h2>Major information stored</h2>
+    <table class="data compact"><tbody>
+      {% for k, v in c.INFORMATION %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Major business rules</h2>
+  <ol class="rules">{% for r in c.BUSINESS_RULES %}<li>{{ r }}</li>{% endfor %}</ol>
+</section>
+
+<section class="card">
+  <h2>How the design changed during the semester</h2>
+  <table class="data compact"><thead><tr><th>Phase</th><th>Change</th></tr></thead><tbody>
+    {% for p, ch in c.CHANGES %}<tr><td>{{ p }}</td><td>{{ ch }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

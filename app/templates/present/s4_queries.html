@@ -1,0 +1,31 @@
+{% extends "present/_frame.html" %}
+{% from "present/_m.html" import rtable %}
+{% block screen %}
+<div class="fill" style="display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 28px; min-height: 0">
+  <aside style="display: flex; flex-direction: column; gap: 14px">
+    <p class="label" style="margin: 0">Part 5 · Implementation</p>
+    <div class="stats compact" style="grid-template-columns: repeat(2, minmax(0, 1fr))">
+      {% for n, l in stats %}<div class="stat"><b>{{ n }}</b><span>{{ l }}</span></div>{% endfor %}
+    </div>
+    <a class="btn" href="?q={{ q.num }}&demo=fk" style="justify-content: center">Try an invalid insert</a>
+    {% if demo %}
+      <pre class="code" style="font-size: 12px; padding: 10px 12px">{{ demo.sql_display }}</pre>
+      {% if demo.error %}<div class="err" style="font-size: 15px; padding: 10px 12px"><strong>Rejected · error {{ demo.error.code }}</strong><br>{{ demo.error.meaning }}</div>{% endif %}
+    {% else %}
+      <p class="meta" style="margin: 0">Inserts a shot for project 999, which doesn't exist. MySQL's foreign key rejects it.</p>
+    {% endif %}
+  </aside>
+  <section style="display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0">
+    <div class="row" style="justify-content: space-between">
+      <p class="label" style="margin: 0">Part 6 · SQL queries</p>
+      <div class="row" style="gap: 6px">{% for x in queries %}<a class="chip {{ 'on' if x.num == q.num }}" href="?q={{ x.num }}">Q{{ x.num }}</a>{% endfor %}</div>
+    </div>
+    <h1 class="headline" style="margin: 0; font-size: clamp(26px, 2.3vw, 38px)">{{ q.question|strip_draft }} {% if q.question|is_draft %}<span class="draft">Draft</span>{% endif %}</h1>
+    <div class="row" style="gap: 8px">{% for f in q.features.split(', ') %}<span class="tag">{{ f }}</span>{% endfor %}</div>
+    <div class="grid2 fill" style="min-height: 0">
+      <pre class="code">{{ q.statement }}</pre>
+      <div style="min-height: 0; overflow: auto">{{ rtable(result) }}</div>
+    </div>
+  </section>
+</div>
+{% endblock %}

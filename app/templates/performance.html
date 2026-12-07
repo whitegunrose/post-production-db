@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import result_table, sql %}
+{% block title %}Indexes & EXPLAIN{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Parts 7–8 · Indexing, Physical Design, Query Processing</p>
+  <h1>Indexes and query plans</h1>
+  <p class="lead">query → access path → index → query plan. Pick an index and a query, and the site runs <code>EXPLAIN</code> without the index and then with it.</p>
+</header>
+
+{% if compare %}
+<section class="card">
+  <div class="card-head"><h2>Before vs. after: <code>{{ compare.index.name }}</code></h2><a href="{{ url_for('performance') }}">← Back to all indexes</a></div>
+  <p class="question">{{ compare.target.label }}</p>
+  {{ sql(compare.target.sql) }}
+  <div class="split">
+    <div><h3>Without the index</h3>{{ result_table(compare.before.slim) }}<details><summary>Full EXPLAIN output</summary>{{ result_table(compare.before.table) }}</details><details><summary>EXPLAIN FORMAT=TREE</summary>{{ sql(compare.before.tree.rows[0][0] if compare.before.tree.rows else '') }}</details></div>
+    <div><h3>With the index</h3>{{ result_table(compare.after.slim) }}<details><summary>Full EXPLAIN output</summary>{{ result_table(compare.after.table) }}</details><details open><summary>EXPLAIN FORMAT=TREE</summary>{{ sql(compare.after.tree.rows[0][0] if compare.after.tree.rows else '') }}</details></div>
+  </div>
+  <div class="hint">
+    <strong>How to read this:</strong> <code>type</code> is the access method (<code>ALL</code> = full table scan, <code>range</code> = index range scan, <code>ref</code> = index lookup).
+    <code>possible_keys</code> lists the indexes MySQL could use, and <code>key</code> is the one it chose. <code>rows</code> is how many rows it expects to examine.
+    With only a few rows per table, MySQL may decide a full scan is cheaper even when an index is available. That's a cost-based decision, and on larger tables the index wins.
+    {% if compare.restored_without %}<br><em>The index did not exist before this comparison, so it was dropped again afterwards.</em>{% endif %}
+  </div>
+</section>
+{% else %}
+
+<section class="card">
+  <h2>Workload indexes (from <code>sql/03_indexes.sql</code>)</h2>
+  {% for d in demo %}
+  <div class="index-row">
+    <div>
+      <h3><code>{{ d.name }}</code> <span class="badge badge-draft">Draft</span> <span class="pill {{ 'pill-pass' if d.exists else 'pill-fail' }}">{{ 'Exists' if d.exists else 'Not created' }}</span></h3>
+      <p><strong>{{ d.table|upper }}({{ d.columns }})</strong> — {{ d.purpose }}</p>
+      {{ sql(d.sql) }}
+    </div>
+    <div class="index-actions">
+      <form method="get" action="{{ url_for('performance_compare') }}">
+        <input type="hidden" name="index" value="{{ d.name }}">
+        <select name="target">{% for t in targets %}<option value="{{ t.key }}" {{ 'selected' if t.key == d.default_target }}>{{ t.label[:70] }}</option>{% endfor %}</select>
+        <button class="primary">Compare EXPLAIN before / after</button>
+      </form>
+      <form method="post" action="{{ url_for('performance_index') }}">
+        <input type="hidden" name="name" value="{{ d.name }}">
+        {% if d.exists %}<button name="action" value="drop">Drop index</button>{% else %}<button name="action" value="create">Create index</button>{% endif %}
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Every index in the database</h2>
+  <p class="muted">MySQL automatically indexes primary keys, UNIQUE constraints and foreign-key columns. The workload indexes are the ones added on purpose.</p>
+  <table class="data compact"><thead><tr><th>Table</th><th>Index</th><th>Columns</th><th>Unique</th><th>Where it comes from</th></tr></thead><tbody>
+  {% for i in indexes %}<tr class="{{ 'highlight' if 'Workload' in i.origin }}"><td>{{ i.table }}</td><td><code>{{ i.name }}</code></td><td>{{ i.columns }}</td><td>{{ 'yes' if i.unique else '' }}</td><td>{{ i.origin }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+
+<section class="card">
+  <h2>EXPLAIN any demonstration query</h2>
+  <form method="get" action="{{ url_for('performance_explain') }}" class="inline">
+    <select name="target">{% for t in targets %}<option value="{{ t.key }}">{{ t.label[:90] }}</option>{% endfor %}</select>
+    <button class="primary">Run EXPLAIN</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

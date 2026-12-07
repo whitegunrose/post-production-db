@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sql %}
+{% block title %}ER Diagram & Schema{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Parts 2–3 · Final ER Diagram and Relational Schema</p>
+  <h1>ER diagram and schema</h1>
+  <p class="lead">Generated from MySQL's own catalog (<code>information_schema</code>), so the diagram always matches the database that is actually running.</p>
+</header>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Entity–relationship diagram</h2>
+    <div class="legend"><span>PK primary key</span><span>FK foreign key</span><span>UK unique</span><span><code>||--o{</code> exactly one to zero-or-many</span></div>
+  </div>
+  <div class="diagram-tools">
+    <button type="button" onclick="zoom(1.2)">Zoom in</button>
+    <button type="button" onclick="zoom(1/1.2)">Zoom out</button>
+    <button type="button" onclick="zoom(0)">Fit</button>
+    <button type="button" onclick="document.getElementById('diagram-wrap').requestFullscreen().then(() => setTimeout(() => zoom(0), 200))">Full screen</button>
+  </div>
+  <div class="diagram" id="diagram-wrap"><pre class="mermaid" id="er">{{ mermaid }}</pre></div>
+  <details><summary>Mermaid source</summary>{{ sql(mermaid) }}</details>
+</section>
+
+<section class="card">
+  <h2>Relationships (foreign keys)</h2>
+  <table class="data compact">
+    <thead><tr><th>Child table</th><th>Column</th><th>References</th><th>Constraint</th></tr></thead>
+    <tbody>{% for f in fks %}<tr><td>{{ f.table|upper }}</td><td>{{ f.column }}</td><td>{{ f.ref_table|upper }}({{ f.ref_column }})</td><td><code>{{ f.name }}</code></td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+
+<h2 class="section-title">Relations</h2>
+<div class="grid-2">
+{% for t in tables %}
+  <section class="card relation">
+    <div class="card-head"><h3>{{ t.label }}</h3><a href="{{ url_for('table_view', name=t.name) }}">View data →</a></div>
+    <table class="data compact">
+      <thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>Default</th></tr></thead>
+      <tbody>
+      {% for c in t.columns %}
+        <tr>
+          <td><strong>{{ c.name }}</strong></td><td><code>{{ c.type }}</code>{% if c.auto %} <span class="muted">auto</span>{% endif %}</td>
+          <td>{{ 'yes' if c.nullable else 'NOT NULL' }}</td>
+          <td>{% if c.key == 'PRI' %}<span class="badge badge-pk">PK</span>{% elif c.key == 'UNI' %}<span class="badge badge-uk">UK</span>{% elif c.key == 'MUL' %}<span class="badge badge-fk">idx</span>{% endif %}</td>
+          <td>{{ c.default if c.default is not none else '' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <ul class="constraints">
+      {% for k in t.constraints %}<li><span class="ctype">{{ k.type }}</span> <code>{{ k.name }}</code> {{ k.detail }}</li>{% endfor %}
+    </ul>
+  </section>
+{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/mermaid.min.js') }}"></script>
+<script>
+  mermaid.initialize({ startOnLoad: false, theme: 'neutral', er: { useMaxWidth: false }, securityLevel: 'strict' });
+  let scale = 1;
+  mermaid.run({ querySelector: '#er' }).then(() => zoom(0));
+  function zoom(f) {
+    const svg = document.querySelector('#er svg'); if (!svg) return;
+    const wrap = document.getElementById('diagram-wrap');
+    const w = svg.viewBox.baseVal.width || svg.getBBox().width;
+    if (f === 0) { scale = Math.min(1, (wrap.clientWidth - 20) / w); } else { scale *= f; }
+    svg.style.width = (w * scale) + 'px'; svg.style.maxWidth = 'none'; svg.style.height = 'auto';
+  }
+</script>
+{% endblock %}

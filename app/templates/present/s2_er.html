@@ -1,0 +1,12 @@
+{% extends "present/_frame.html" %}
+{% block screen %}
+<h1 class="headline">{{ n_tables }} relations joined by {{ n_fks }} foreign keys</h1>
+<div class="diagram fill" style="padding: 8px 12px; align-items: center">{{ er }}</div>
+<div class="row" style="justify-content: space-between; gap: 16px; align-items: flex-start">
+  <ul class="keypoints">{% for k in c.ER_KEY_POINTS %}<li>{{ k }}</li>{% endfor %}</ul>
+  <p class="meta" style="margin: 0; text-align: right; flex: none">
+    <svg width="44" height="14" aria-hidden="true" style="vertical-align: middle"><path d="M2 7 H42 M30 1 V13 M35 1 V13" stroke="#55585e" stroke-width="1.6" fill="none"/></svg> exactly one ·
+    <svg width="44" height="14" aria-hidden="true" style="vertical-align: middle"><circle cx="6" cy="7" r="3.5" fill="#fff" stroke="#55585e" stroke-width="1.6"/><path d="M10 7 H42 M14 7 L26 1 M14 7 L26 7 M14 7 L26 13" stroke="#55585e" stroke-width="1.6" fill="none"/></svg> zero or more<br>
+    Key columns shown · <a href="{{ url_for('schema') }}" target="_blank" rel="noopener">every column →</a></p>
+</div>
+{% endblock %}

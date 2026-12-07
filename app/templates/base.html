@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Post Production DB{% endblock %} · COMP 440 Team 1</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='fonts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="{{ url_for('start') }}">
+    <span class="brand-mark">▶</span>
+    <span><strong>Post Production DB</strong><small>COMP 440 · Team 1</small></span>
+  </a>
+  <a class="present-link" href="{{ url_for('start') }}">▶ Presentation mode</a>
+  <nav>
+    {% for label, endpoint, part in NAV %}
+    <a href="{{ url_for(endpoint) }}" class="{{ 'active' if active_section == endpoint }}">
+      <span>{{ label }}</span><small>{{ part }}</small>
+    </a>
+    {% endfor %}
+  </nav>
+  <form class="reset" method="post" action="{{ url_for('reset') }}" onsubmit="return confirm('Rebuild the database from the SQL files? Any changes made during the demo will be lost.');">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button type="submit">↺ Reset database</button>
+    <small>MySQL database: <code>{{ db_name }}</code></small>
+  </form>
+</aside>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}<div class="flash flash-{{ cat }}">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

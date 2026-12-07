@@ -1,0 +1,30 @@
+{% extends "present/_frame.html" %}
+{% from "present/_m.html" import rtable %}
+{% block screen %}
+<h1 class="headline">One BCNF fix: ROOM split out of BOOKING</h1>
+<div class="grid3 fill" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .85fr)">
+  <div class="panel">
+    <p class="label">Before · {{ d.relation }}</p>
+    <pre class="code" style="font-size: 14px">{{ d.before }}</pre>
+    <p style="margin: 14px 0 6px"><strong><code>RoomName → RoomType</code></strong>, but RoomName is not a superkey of BOOKING, so this violates BCNF.</p>
+    <ul class="points" style="font-size: 17px">
+      <li><strong>Redundancy:</strong> a room's type repeated on every booking</li>
+      <li><strong>Update anomaly:</strong> changing a type means updating many rows</li>
+      <li><strong>Deletion anomaly:</strong> a room's last booking deleted, the room is lost</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <p class="label">After · decomposition</p>
+    <pre class="code" style="font-size: 14px">{{ d.after|join('\n') }}</pre>
+    <ul class="points" style="font-size: 17px; margin-top: 14px">
+      <li><strong>Lossless:</strong> RoomID, the shared attribute, is the key of ROOM</li>
+      <li><strong>Dependency preserving:</strong> <code>RoomName → RoomType</code> is checked in ROOM</li>
+      <li><strong>Result:</strong> every relation in the final schema is in BCNF</li>
+    </ul>
+  </div>
+  <div class="panel" style="display: flex; flex-direction: column; min-height: 0">
+    <p class="label">Live evidence: each room's type stored once</p>
+    <div style="flex: 1; min-height: 0; overflow: auto">{{ rtable(evidence, small=True) }}</div>
+  </div>
+</div>
+{% endblock %}

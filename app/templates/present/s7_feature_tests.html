@@ -1,0 +1,28 @@
+{% extends "present/_frame.html" %}
+{% from "present/_m.html" import rtable %}
+{% block screen %}
+<h1 class="headline">A view for coordinators, {{ passed }} of {{ tests|length }} validation tests passing</h1>
+<div class="fill" style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; min-height: 0">
+  <div class="panel" style="display: flex; flex-direction: column; min-height: 0">
+    <p class="label">Part 10 · View: {{ view_name }} <span class="draft">Draft</span></p>
+    <p style="margin: 0 0 10px; font-size: 16px">Every shot's status, deadline, version count and latest approval in one query, without repeating the joins and subqueries.</p>
+    <div style="flex: 1; min-height: 0; overflow: auto">{{ rtable(view, small=True) }}</div>
+  </div>
+  <div class="panel" style="display: flex; flex-direction: column; min-height: 0">
+    <p class="label">Part 11 · Validation tests (run live, then rolled back)</p>
+    <div style="flex: 1; min-height: 0; overflow: auto">
+      <table class="t small"><tbody>
+      {% for r in tests %}<tr><td style="width: 70px"><span class="pill {{ 'pass' if r.passed else 'fail' }}">{{ 'PASS' if r.passed else 'FAIL' }}</span></td><td><strong>{{ r.name }}</strong><br><span class="muted">{{ r.actual }}</span></td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </div>
+</div>
+<div class="panel">
+  <p class="label">Part 12 · NoSQL considerations</p>
+  <div class="grid3" style="font-size: 16px">
+    <div><strong>Why relational fits</strong><br><span class="placeholder">{{ nosql.why_relational }}</span></div>
+    <div><strong>What could be non-relational</strong><br><span class="placeholder">{{ nosql.candidate }}</span></div>
+    <div><strong>The trade-off</strong><br><span class="placeholder">{{ nosql.tradeoff }}</span></div>
+  </div>
+</div>
+{% endblock %}

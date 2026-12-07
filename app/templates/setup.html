@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Setup{% endblock %}
+{% block content %}
+<h1>Setup needed</h1>
+{% if code == "missing_config" %}
+  <div class="card">
+    <h2>1. Create config.ini</h2>
+    <p>{{ detail }}</p>
+    <p>In the project folder, copy <code>config.example.ini</code> to <code>config.ini</code>, open it, and enter the username and password you use in MySQL Workbench. Then refresh this page.</p>
+  </div>
+{% elif code == "no_connection" %}
+  <div class="card">
+    <h2>Can't connect to MySQL</h2>
+    <div class="error-box"><strong>{{ detail }}</strong></div>
+    <ul>
+      <li><strong>1045 (access denied):</strong> the username or password in <code>config.ini</code> is wrong.</li>
+      <li><strong>2003 (can't connect):</strong> the MySQL server isn't running. On a Mac, start it in System Settings → MySQL. On Windows, start the <em>MySQL80</em> service (Services app), or open Workbench and check that it connects.</li>
+      <li>Check that <code>host</code> and <code>port</code> in <code>config.ini</code> match your Workbench connection (usually 127.0.0.1 and 3306).</li>
+    </ul>
+  </div>
+{% elif code == "no_database" %}
+  <div class="card">
+    <h2>Connected to MySQL {{ detail }} — the project database doesn't exist yet</h2>
+    <p>This builds <code>{{ db_name }}</code> by running <code>sql/01_schema.sql</code> through <code>sql/05_sample_data.sql</code>.</p>
+    <form method="post" action="{{ url_for('setup_build') }}"><button class="primary">Build the database</button></form>
+  </div>
+{% endif %}
+{% endblock %}

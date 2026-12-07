@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import result_table, error_box, sql, cell %}
+{% block title %}Transactions{% endblock %}
+{% macro txlog(log) %}
+  <div class="txlog outcome-{{ log.outcome }}">
+  {% for s in log.steps %}
+    <div class="step {{ 'step-error' if s.error }}">
+      <div class="step-head"><span class="at">{{ s.at }}</span><strong>{{ s.label }}</strong>{% if s.ms is defined %}<span class="muted">{{ s.ms }} ms</span>{% endif %}</div>
+      {% if s.note %}<div class="note">{{ s.note }}</div>{% endif %}
+      {% if s.sql %}{{ sql(s.sql) }}{% endif %}
+      {% if s.error %}{{ error_box(s.error) }}
+      {% elif s.columns %}<div class="table-wrap"><table class="data compact"><thead><tr>{% for c in s.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>
+        {% for r in s.rows %}<tr>{% for v in r %}<td>{{ cell(v) }}</td>{% endfor %}</tr>{% endfor %}
+        {% if not s.rows %}<tr><td class="muted" colspan="{{ s.columns|length }}">no rows</td></tr>{% endif %}</tbody></table></div>
+      {% elif s.affected is not none and s.sql %}<p class="meta">{{ s.affected }} row(s) affected</p>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+{% endmacro %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Part 9 · Transactions and Concurrency</p>
+  <h1>Transactions</h1>
+  <p class="lead">Each step below is a real statement sent to MySQL inside one transaction. The time on each step lets you compare two tabs during the concurrency demo.</p>
+</header>
+
+{% if log and kind == 'deadline' %}
+<section class="card {{ 'card-ok' if log.outcome == 'committed' else 'card-error' }}">
+  <h2>Result: {{ {'committed': 'Committed', 'rolled_back': 'Rolled back on purpose', 'failed': 'Failed and rolled back'}[log.outcome] }}</h2>
+  {{ txlog(log) }}
+  <div class="split">
+    <div><h3>Before</h3>{{ result_table(before.shot) }}{{ result_table(before.history, 'No deadline changes recorded.') }}</div>
+    <div><h3>After</h3>{{ result_table(after.shot) }}{{ result_table(after.history, 'No deadline changes recorded.') }}</div>
+  </div>
+</section>
+{% endif %}
+{% if log and kind == 'booking' %}
+<section class="card {{ 'card-ok' if log.outcome == 'committed' else 'card-error' }}">
+  <h2>Result: {{ 'Booking saved' if log.outcome == 'committed' else 'Booking refused and rolled back' }} <span class="muted">({{ 'safe mode, with locks' if safe else 'unsafe mode, no locks' }})</span></h2>
+  {{ txlog(log) }}
+  <h3>Double bookings in the database right now</h3>
+  {{ result_table(overlaps, 'None. No room is double-booked.') }}
+  {% if overlaps.rows %}<p class="error-text">The rooms above are double-booked. This is the problem the safe mode prevents. Use <strong>Reset database</strong> to clean up.</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="card" id="deadline">
+  <h2>1. Extend a shot's deadline</h2>
+  <p>Two changes that must succeed or fail together: <strong>(a)</strong> add a row to <code>SHOT_DUE_DATE_HISTORY</code>, and <strong>(b)</strong> update <code>SHOT.DueDate</code>.
+     If only (a) succeeded, the history would show a deadline change that never happened. If only (b) succeeded, a deadline would change with no record of who changed it or why.</p>
+  <form method="post" action="{{ url_for('tx_deadline') }}" class="form-grid">
+    <label><span>Shot</span><select name="shot_id">{% for s in o.shots %}<option value="{{ s[0] }}" {{ 'selected' if form.get('shot_id') == s[0]|string }}>{{ s[1] }} — due {{ s[2] }} ({{ s[4] }})</option>{% endfor %}</select></label>
+    <label><span>New due date</span><input type="date" name="new_due" value="{{ form.get('new_due', '2026-12-18') }}" required></label>
+    <label><span>Changed by</span><select name="changed_by">{% for s in o.staff %}<option value="{{ s[0] }}" {{ 'selected' if form.get('changed_by', '3') == s[0]|string }}>{{ s[1] }} ({{ s[2] }})</option>{% endfor %}</select></label>
+    <label><span>Reason</span><input type="text" name="reason" value="{{ form.get('reason', 'Client requested changes.') }}"></label>
+    <fieldset class="choices"><legend>How should it end?</legend>
+      <label><input type="radio" name="outcome" value="commit" {{ 'checked' if form.get('outcome', 'commit') == 'commit' }}> COMMIT: save both changes</label>
+      <label><input type="radio" name="outcome" value="rollback" {{ 'checked' if form.get('outcome') == 'rollback' }}> ROLLBACK: cancel after both steps</label>
+      <label><input type="radio" name="outcome" value="fail" {{ 'checked' if form.get('outcome') == 'fail' }}> Fail at step (b): simulate a bug that sends NULL, so MySQL rejects it</label>
+    </fieldset>
+    <div class="form-actions"><button class="primary">Run transaction</button></div>
+  </form>
+  <p class="hint">Tip: choose a new due date earlier than the shot's start date. The <code>chk_shot_dates</code> CHECK constraint rejects step (b), and step (a) is rolled back with it.</p>
+</section>
+
+<section class="card" id="booking">
+  <h2>2. Book a room (concurrency demo)</h2>
+  <p>Two coordinators try to book the same room for overlapping times at nearly the same moment. Each request checks for a conflict, then saves.
+     Without locking, both checks can run before either booking is saved, so both see "no conflict" and the room ends up double-booked.</p>
+  <ol class="howto">
+    <li>Open this page in a <strong>second browser tab</strong>.</li>
+    <li>In both tabs, pick the <strong>same room and overlapping times</strong>, set <strong>Pause</strong> to 8 seconds, and choose a mode.</li>
+    <li>Click <strong>Book</strong> in tab 1, then in tab 2 within a few seconds.</li>
+    <li><strong>Unsafe:</strong> both bookings are saved, causing a double booking. <strong>Safe:</strong> tab 2 waits at step 1 (look at its timestamps) until tab 1 commits, then sees the conflict and rolls back.</li>
+  </ol>
+  <form method="post" action="{{ url_for('tx_booking') }}" class="form-grid">
+    <label><span>Project</span><select name="project_id">{% for p in o.projects %}<option value="{{ p[0] }}" {{ 'selected' if form.get('project_id', '1') == p[0]|string }}>{{ p[1] }}</option>{% endfor %}</select></label>
+    <label><span>Staff member <em class="muted">must be assigned to the project</em></span><select name="staff_id">{% for s in o.staff %}<option value="{{ s[0] }}" {{ 'selected' if form.get('staff_id', '1') == s[0]|string }}>{{ s[1] }} ({{ s[2] }})</option>{% endfor %}</select></label>
+    <label><span>Room</span><select name="room_id">{% for r in o.rooms %}<option value="{{ r[0] }}" {{ 'selected' if form.get('room_id', '5') == r[0]|string }}>{{ r[1] }} ({{ r[2] }})</option>{% endfor %}</select></label>
+    <label><span>Start</span><input type="datetime-local" name="start" value="{{ form.get('start', '2026-12-09T10:00') }}" required></label>
+    <label><span>End</span><input type="datetime-local" name="end" value="{{ form.get('end', '2026-12-09T12:00') }}" required></label>
+    <label><span>Pause before saving (seconds)</span><input type="number" name="hold" min="0" max="20" value="{{ form.get('hold', '0') }}"></label>
+    <fieldset class="choices"><legend>Mode</legend>
+      <label><input type="radio" name="mode" value="safe" {{ 'checked' if form.get('mode', 'safe') == 'safe' }}> Safe: lock the room with <code>SELECT … FOR UPDATE</code></label>
+      <label><input type="radio" name="mode" value="unsafe" {{ 'checked' if form.get('mode') == 'unsafe' }}> Unsafe: no locks (shows the race condition)</label>
+    </fieldset>
+    <div class="form-actions"><button class="primary">Book</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>The transaction in the submitted SQL file</h2>
+  <p class="muted">From <code>sql/07_transaction.sql</code>.</p>
+  {{ sql(tx_sql) }}
+</section>
+{% endblock %}

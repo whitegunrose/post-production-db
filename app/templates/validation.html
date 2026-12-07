@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_box, sql, cell %}
+{% block title %}Validation Tests{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Part 11 · Validation and Testing</p>
+  <h1>Validation tests: {{ passed }} / {{ results|length }} passed</h1>
+  <p class="lead">Each test runs inside a transaction that is always rolled back, so running them never changes the data. Tests come from <code>sql/08_tests.sql</code>. Last run: {{ ran_at }}.</p>
+  <a class="button primary" href="{{ url_for('validation') }}">Run all tests again</a>
+</header>
+
+<section class="card">
+  <table class="data">
+    <thead><tr><th>#</th><th>Requirement / business rule</th><th>Structure or constraint</th><th>Expected</th><th>Actual</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for r in results %}
+      <tr><td><a href="#t{{ r.num }}">{{ r.num }}</a></td><td>{{ r.rule }}</td><td>{{ r.structure }}</td><td><code>{{ r.expect }}</code></td><td>{{ r.actual }}</td>
+        <td><span class="pill {{ 'pill-pass' if r.passed else 'pill-fail' }}">{{ 'PASS' if r.passed else 'FAIL' }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% for r in results %}
+<section class="card" id="t{{ r.num }}">
+  <div class="card-head"><h2>Test {{ r.num }}: {{ r.name }}</h2><span class="pill {{ 'pill-pass' if r.passed else 'pill-fail' }}">{{ 'PASS' if r.passed else 'FAIL' }}</span></div>
+  {{ sql(r.sql) }}
+  {% if r.outcome.error %}{{ error_box(r.outcome.error) }}
+  {% elif r.outcome.columns %}
+    <div class="table-wrap"><table class="data compact"><thead><tr>{% for c in r.outcome.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>
+    {% for row in r.outcome.rows %}<tr>{% for v in row %}<td>{{ cell(v) }}</td>{% endfor %}</tr>{% endfor %}
+    {% if not r.outcome.rows %}<tr><td class="muted" colspan="{{ r.outcome.columns|length }}">No rows returned.</td></tr>{% endif %}
+    </tbody></table></div>
+  {% else %}<p class="meta">Accepted: {{ r.outcome.affected }} row(s) affected (then rolled back).</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

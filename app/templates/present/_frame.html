@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ eyebrow }} · Post Production DB</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='fonts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='present.css') }}">
+<style>:root { --p: {{ p.color }}; --p-ink: {{ p.ink }}; --p-tint: {{ p.tint }}; }</style>
+</head>
+<body class="present">
+<header class="topbar">
+  <div class="who"><span class="dot"></span><strong>{{ p.name }}</strong><span class="muted">{{ screen_of }}</span></div>
+  <nav class="progress" aria-label="Presentation progress">
+    {% for g in progress %}
+      <div class="pgroup" style="--g: {{ g.color }}; flex: {{ g.screens|length }}">
+        {% for s in g.screens %}<a href="{{ url_for('present_screen', n=s.n) }}" class="seg {{ 'done' if s.done }} {{ 'current' if s.current }}" aria-label="Screen {{ s.n }}"{% if s.current %} aria-current="page"{% endif %}></a>{% endfor %}
+      </div>
+    {% endfor %}
+  </nav>
+  <button type="button" class="timer" id="timer" title="Click to restart {{ p.name }}'s timer" data-key="{{ p.key }}" data-budget="{{ p.budget }}">
+    <span class="t-left" id="t-left">{{ '%d:%02d'|format(p.budget // 60, p.budget % 60) }}</span>
+    <span class="t-of">left of {{ '%d:%02d'|format(p.budget // 60, p.budget % 60) }}</span>
+    <span class="t-bar"><span id="t-fill"></span></span>
+  </button>
+  <div class="navbtns">
+    <a href="{{ prev_url }}" class="nb" aria-label="Previous screen" id="prev">←</a>
+    <a href="{{ next_url }}" class="nb nb-next" aria-label="Next screen" id="next">→</a>
+    <a href="{{ url_for('console') }}" class="nb-text" target="_blank" rel="noopener">SQL console</a>
+    <a href="{{ url_for('overview') }}" class="nb-text">Explore</a>
+  </div>
+</header>
+<main class="stage">
+  <p class="eyebrow">{{ eyebrow }}</p>
+  {% block screen %}{% endblock %}
+</main>
+<script>
+(function () {
+  // Arrow keys move between screens; F toggles full screen.
+  document.addEventListener('keydown', function (e) {
+    var t = e.target.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { location.href = document.getElementById('next').href; }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { location.href = document.getElementById('prev').href; }
+    if (e.key === 'f' || e.key === 'F') {
+      if (document.fullscreenElement) { document.exitFullscreen(); } else if (document.documentElement.requestFullscreen) { document.documentElement.requestFullscreen(); }
+    }
+  });
+  // Countdown per presenter. It starts the first time one of their screens opens
+  // and keeps running across their screens. Click it to restart.
+  var el = document.getElementById('timer');
+  var key = 'ppdb-timer-' + el.dataset.key, budget = +el.dataset.budget;
+  function getStart() { try { return +sessionStorage.getItem(key) || 0; } catch (err) { return 0; } }
+  function setStart(v) { try { sessionStorage.setItem(key, String(v)); } catch (err) {} window.__start = v; }
+  window.__start = getStart();
+  if (!window.__start) setStart(Date.now());
+  el.addEventListener('click', function () { setStart(Date.now()); tick(); });
+  function fmt(s) { s = Math.abs(Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function tick() {
+    var left = budget - (Date.now() - window.__start) / 1000;
+    document.getElementById('t-left').textContent = left >= 0 ? fmt(left) : '+' + fmt(left);
+    el.classList.toggle('over', left < 0);
+    el.classList.toggle('low', left >= 0 && left < 20);
+    el.querySelector('.t-of').textContent = left >= 0 ? 'left of ' + fmt(budget) : 'over ' + fmt(budget);
+    document.getElementById('t-fill').style.width = Math.max(0, Math.min(100, left / budget * 100)) + '%';
+  }
+  tick(); setInterval(tick, 500);
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,31 @@
+{% macro cell(v) -%}
+  {%- if v is none -%}<span class="null">NULL</span>{%- else -%}{{ v }}{%- endif -%}
+{%- endmacro %}
+
+{% macro result_table(r, empty='No rows returned.') -%}
+  {% if r.error %}
+    {{ error_box(r.error) }}
+  {% elif r.columns %}
+    <div class="table-wrap"><table class="data">
+      <thead><tr>{% for c in r.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in r.rows %}<tr>{% for v in row %}<td>{{ cell(v) }}</td>{% endfor %}</tr>{% endfor %}
+      {% if not r.rows %}<tr><td colspan="{{ r.columns|length }}" class="muted">{{ empty }}</td></tr>{% endif %}
+      </tbody>
+    </table></div>
+    <p class="meta">{{ r.rowcount }} row(s) · {{ r.ms }} ms</p>
+  {% else %}
+    <p class="meta">OK — {{ r.rowcount }} row(s) affected · {{ r.ms }} ms</p>
+  {% endif %}
+{%- endmacro %}
+
+{% macro error_box(e) -%}
+  <div class="error-box">
+    <div><strong>MySQL error {{ e.code }}</strong> — {{ e.message }}</div>
+    {% if e.meaning %}<div class="meaning">{{ e.meaning }}</div>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro sql(text) -%}<pre class="sql"><code>{{ text }}</code></pre>{%- endmacro %}
+
+{% macro draft(text) -%}{% if text|is_draft %}<span class="badge badge-draft" title="Proposed by Claude; the team should confirm or replace it.">Draft</span>{% endif %}{%- endmacro %}

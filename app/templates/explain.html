@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import result_table, sql %}
+{% block title %}EXPLAIN{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow"><a href="{{ url_for('performance') }}">Indexes & EXPLAIN</a> / Part 8</p>
+  <h1>How MySQL runs it</h1>
+  <p class="lead">{{ target.label }}</p>
+</header>
+<section class="card">{{ sql(target.sql) }}</section>
+<section class="card"><h2>EXPLAIN</h2>{{ result_table(ex.table) }}</section>
+<section class="card"><h2>EXPLAIN FORMAT=TREE</h2>{{ sql(ex.tree.rows[0][0] if ex.tree.rows else ex.tree.error.message if ex.tree.error else '') }}</section>
+<section class="card"><h2>EXPLAIN ANALYZE <span class="muted">(actually runs the query and reports real row counts and times)</span></h2>
+  {{ sql(analyze.rows[0][0] if analyze.rows else (analyze.error.message if analyze.error else '')) }}</section>
+{% endblock %}

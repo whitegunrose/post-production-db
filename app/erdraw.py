@@ -1,0 +1,105 @@
+"""Draw a readable ER diagram as SVG for the presentation screen.
+
+Box positions are fixed (PROJECT and STAFF are the two hubs) so the
+diagram fits a projector. Everything inside the boxes, and every line,
+comes from MySQL's catalog at request time. A table that isn't in LAYOUT
+(added later) is placed in an extra row at the bottom.
+
+Notation (crow's foot): two bars = exactly one; circle + crow's foot =
+zero or more.
+"""
+from markupsafe import Markup, escape
+
+COLS = [125, 390, 640, 890, 1135]
+ROWS = [95, 310, 525]
+LAYOUT = {
+    "CLIENT": (0, 0), "PROJECT_DUE_DATE_HISTORY": (1, 0), "ASSET": (2, 0), "BOOKING": (3, 0), "ROOM": (4, 0),
+    "PROJECT_CLIENT": (0, 1), "PROJECT": (1, 1), "PROJECT_ASSIGNMENT": (2, 1), "STAFF": (3, 1),
+    "SHOT": (1, 2), "VERSION": (2, 2), "SHOT_DUE_DATE_HISTORY": (3, 2),
+}
+BOX_W, HEAD, ROW_H = 210, 32, 25
+HUBS = {"PROJECT", "STAFF"}
+
+
+def _clip(cx, cy, w, h, tx, ty):
+    """Point where the line from the box centre toward (tx, ty) leaves the box."""
+    dx, dy = tx - cx, ty - cy
+    if dx == 0 and dy == 0:
+        return cx, cy
+    t = min((w / 2) / abs(dx) if dx else float("inf"), (h / 2) / abs(dy) if dy else float("inf"))
+    return cx + dx * t, cy + dy * t
+
+
+def er_svg(tables, fks):
+    fk_cols = {(f["table"].upper(), f["column"]) for f in fks}
+    boxes = {}
+    extra_x = 0
+    for t in tables:
+        name = t["label"]
+        rows = []
+        for c in t["columns"]:
+            role = []
+            if c["key"] == "PRI":
+                role.append("PK")
+            if (name, c["name"]) in fk_cols:
+                role.append("FK")
+            if c["key"] == "UNI":
+                role.append("UK")
+            if role:
+                rows.append((c["name"], ", ".join(role)))
+        h = HEAD + len(rows) * ROW_H + 8
+        if name in LAYOUT:
+            col, row = LAYOUT[name]
+            cx, cy = COLS[col], ROWS[row]
+        else:  # not in the fixed layout: extra row
+            cx, cy = COLS[extra_x % len(COLS)], 740 + (extra_x // len(COLS)) * 200
+            extra_x += 1
+        boxes[name] = {"cx": cx, "cy": cy, "w": BOX_W, "h": h, "rows": rows, "pos": LAYOUT.get(name)}
+
+    height = max(b["cy"] + b["h"] / 2 for b in boxes.values()) + 90
+    out = [f'<svg viewBox="0 0 1260 {height:.0f}" class="er" role="img" aria-label="Entity relationship diagram" '
+           'preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">',
+           '<defs>'
+           '<marker id="one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto-start-reverse">'
+           '<path d="M10 3 V17 M15 3 V17" stroke="#55585e" stroke-width="1.8" fill="none"/></marker>'
+           '<marker id="many" viewBox="0 0 26 20" refX="26" refY="10" markerWidth="26" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto-start-reverse">'
+           '<path d="M12 10 L26 2 M12 10 L26 10 M12 10 L26 18" stroke="#55585e" stroke-width="1.8" fill="none"/>'
+           '<circle cx="6.5" cy="10" r="4" fill="#fff" stroke="#55585e" stroke-width="1.8"/></marker>'
+           '</defs>']
+
+    # Lines first, so boxes sit on top of them.
+    for f in fks:
+        child, parent = boxes.get(f["table"].upper()), boxes.get(f["ref_table"].upper())
+        if not child or not parent:
+            continue
+        same_row = child["pos"] and parent["pos"] and child["pos"][1] == parent["pos"][1]
+        far = same_row and abs(child["pos"][0] - parent["pos"][0]) > 1
+        if far:
+            # Route around the boxes in between: below on the bottom row, above otherwise.
+            below = child["pos"][1] == len(ROWS) - 1
+            sgn = 1 if below else -1
+            y1 = child["cy"] + sgn * child["h"] / 2
+            y2 = parent["cy"] + sgn * parent["h"] / 2
+            bend = max(y1, y2) + 60 if below else min(y1, y2) - 60
+            d = f'M{child["cx"]:.1f} {y1:.1f} C{child["cx"]:.1f} {bend:.1f} {parent["cx"]:.1f} {bend:.1f} {parent["cx"]:.1f} {y2:.1f}'
+        else:
+            x1, y1 = _clip(child["cx"], child["cy"], child["w"], child["h"], parent["cx"], parent["cy"])
+            x2, y2 = _clip(parent["cx"], parent["cy"], parent["w"], parent["h"], child["cx"], child["cy"])
+            d = f"M{x1:.1f} {y1:.1f} L{x2:.1f} {y2:.1f}"
+        title = escape(f'{f["table"].upper()}.{f["column"]} → {f["ref_table"].upper()}({f["ref_column"]})')
+        out.append(f'<path d="{d}" fill="none" stroke="#8f8b83" stroke-width="1.8" marker-start="url(#many)" marker-end="url(#one)"><title>{title}</title></path>')
+
+    for name, b in boxes.items():
+        x, y = b["cx"] - b["w"] / 2, b["cy"] - b["h"] / 2
+        head = "#D9902B" if name in HUBS else "#23252b"
+        out.append(f'<g><rect x="{x:.1f}" y="{y:.1f}" width="{b["w"]}" height="{b["h"]:.1f}" rx="8" fill="#fff" stroke="#8f8b83" stroke-width="1.5"/>')
+        out.append(f'<path d="M{x + 8:.1f} {y:.1f} H{x + b["w"] - 8:.1f} Q{x + b["w"]:.1f} {y:.1f} {x + b["w"]:.1f} {y + 8:.1f} V{y + HEAD:.1f} H{x:.1f} V{y + 8:.1f} Q{x:.1f} {y:.1f} {x + 8:.1f} {y:.1f} Z" fill="{head}"/>')
+        size = 15 if len(name) <= 18 else 13
+        out.append(f'<text x="{b["cx"]:.1f}" y="{y + 21:.1f}" text-anchor="middle" font-size="{size}" font-weight="700" fill="#fff" font-family="Source Sans 3, sans-serif">{escape(name)}</text>')
+        for i, (col, role) in enumerate(b["rows"]):
+            ty = y + HEAD + 18 + i * ROW_H
+            out.append(f'<text x="{x + 12:.1f}" y="{ty:.1f}" font-size="15" fill="#1d1f23" font-family="Source Sans 3, sans-serif">{escape(col)}</text>')
+            out.append(f'<text x="{x + b["w"] - 12:.1f}" y="{ty:.1f}" text-anchor="end" font-size="12" font-weight="600" fill="#5f636a" font-family="Source Code Pro, monospace">{escape(role)}</text>')
+        out.append('</g>')
+    out.append('</svg>')
+    return Markup("".join(out))

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import result_table, error_box, sql, cell %}
+{% block title %}{{ t.label }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow"><a href="{{ url_for('tables') }}">Tables</a> / Part 5</p>
+  <h1>{{ t.label }}</h1>
+  <p class="lead">{{ t.data.rowcount }} row(s). Primary key: <code>{{ t.pk|join(', ') }}</code>.
+    <a href="{{ url_for('export_table', name=t.name) }}">Export CSV</a></p>
+</header>
+
+{% if result %}
+<section class="card {{ 'card-error' if result.error else 'card-ok' }}">
+  <h2>{{ 'Rejected by MySQL' if result.error else 'Accepted by MySQL' }}</h2>
+  {{ sql(result.sql_display) }}
+  {% if result.error %}{{ error_box(result.error) }}{% else %}<p class="meta">{{ result.rowcount }} row(s) affected · {{ result.ms }} ms</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <details {{ 'open' if result and result.error else '' }}>
+    <summary><strong>Add a row</strong> — leave a field blank to send NULL (or use the column's DEFAULT)</summary>
+    <form method="post" action="{{ url_for('table_insert', name=t.name) }}" class="form-grid">
+      {% for c in t.columns %}
+        {% set s = t.suggestions.get(c.name) %}
+        <label>
+          <span>{{ c.name }} {% if not c.nullable and not c.auto and c.default is none %}<em class="req">required</em>{% endif %}
+            {% if c.auto %}<em class="muted">auto</em>{% endif %}{% if s %}<em class="muted">→ {{ s.ref }}</em>{% endif %}</span>
+          {% set v = form.get(c.name, '') %}
+          {% if c.data_type == 'date' %}
+            <input type="date" name="{{ c.name }}" value="{{ v }}">
+          {% elif c.data_type in ('datetime', 'timestamp') %}
+            <input type="datetime-local" name="{{ c.name }}" value="{{ v }}">
+          {% elif c.data_type == 'text' %}
+            <textarea name="{{ c.name }}" rows="2">{{ v }}</textarea>
+          {% else %}
+            <input type="text" name="{{ c.name }}" value="{{ v }}" {% if s %}list="dl-{{ c.name }}"{% endif %}
+                   placeholder="{{ 'leave blank for next ID' if c.auto else (c.default if c.default is not none else c.type) }}">
+            {% if s %}<datalist id="dl-{{ c.name }}">{% for o in s.options %}<option value="{{ o[0] }}">{{ o[1] if o|length > 1 else '' }}</option>{% endfor %}</datalist>{% endif %}
+          {% endif %}
+        </label>
+      {% endfor %}
+      <div class="form-actions"><button class="primary" type="submit">Insert row</button></div>
+    </form>
+  </details>
+</section>
+
+<section class="card">
+  <div class="table-wrap"><table class="data">
+    <thead><tr>{% for c in t.data.columns %}<th>{{ c }}</th>{% endfor %}<th></th></tr></thead>
+    <tbody>
+    {% for row in t.data.rows %}
+      <tr>{% for v in row %}<td>{{ cell(v) }}</td>{% endfor %}
+        <td class="right">
+          <form method="post" action="{{ url_for('table_delete', name=t.name) }}" onsubmit="return confirm('Delete this row?');">
+            {% for i in t.pk_idx %}<input type="hidden" name="pk_{{ t.data.columns[i] }}" value="{{ row[i] }}">{% endfor %}
+            <button class="link danger" type="submit" title="Delete">Delete</button>
+          </form>
+        </td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>Constraints on {{ t.label }}</h2>
+  <ul class="constraints">{% for k in t.constraints %}<li><span class="ctype">{{ k.type }}</span> <code>{{ k.name }}</code> {{ k.detail }}</li>{% endfor %}</ul>
+</section>
+{% endblock %}

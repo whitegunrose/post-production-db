@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import result_table, sql %}
+{% block title %}SQL Console{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Live Q&amp;A</p>
+  <h1>SQL console</h1>
+  <p class="lead">Run any SQL against the project database, for example to answer a question during the presentation. Changes are saved immediately; use <strong>Reset database</strong> to undo them.</p>
+</header>
+<section class="card">
+  <form method="post" class="stack">
+    <textarea name="sql" rows="8" class="code" placeholder="SELECT * FROM SHOT WHERE ShotStatus = 'Review';" autofocus>{{ sql }}</textarea>
+    <div class="row"><button class="primary">Run</button><span class="muted">Separate several statements with semicolons. Tip: press Ctrl/⌘ + Enter to run.</span></div>
+  </form>
+  <p class="muted">Tables: {% for t in tables %}<code>{{ t.label }}</code>{{ ' ' }}{% endfor %}</p>
+</section>
+{% for r in results %}
+<section class="card">{{ sql(r.sql) }}{{ result_table(r) }}</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelector('textarea[name=sql]').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); e.target.form.submit(); }
+});
+</script>
+{% endblock %}

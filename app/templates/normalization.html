@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import result_table %}
+{% block title %}Normalization{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow">Part 4 · Functional Dependencies and Normalization</p>
+  <h1>Decomposing BOOKING into BOOKING and ROOM</h1>
+  <p class="lead">The design change that came from the Phase 2 normalization review.</p>
+</header>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Before: {{ d.relation }}</h2>
+    <pre class="sql"><code>{{ d.before }}</code></pre>
+    <h3>Functional dependencies</h3>
+    <ul>{% for f in d.fds %}<li><code>{{ f }}</code></li>{% endfor %}</ul>
+    <h3>Problem</h3>
+    <p>{{ d.problem }}</p>
+  </section>
+  <section class="card">
+    <h2>After: decomposition</h2>
+    <pre class="sql"><code>{{ d.after|join('\n') }}</code></pre>
+    <h3>Why it is lossless</h3>
+    <p>{{ d.lossless }}</p>
+    <h3>Dependency preserving</h3>
+    <p>Yes. <code>RoomName → RoomType</code> is checked inside ROOM, and the BookingID dependencies are checked inside BOOKING.</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Evidence in the live database</h2>
+  <p>Each room's type is now stored once, no matter how many bookings it has:</p>
+  {{ result_table(evidence) }}
+  <p>Joining BOOKING and ROOM on RoomID rebuilds the original Phase 2 view of a booking:</p>
+  {{ result_table(joined) }}
+</section>
+{% endblock %}
