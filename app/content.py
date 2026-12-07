@@ -125,18 +125,20 @@ NOSQL = {
     "tradeoff": "[From Part 12: the advantage or disadvantage compared with the relational design]",
 }
 
+# Part 14: add each answer as the second value (left blank, only the heading shows).
 REFLECTION = [
-    ("A design decision that changed", "[From Part 14]"),
-    ("A problem we hit", "[From Part 14]"),
-    ("How we resolved it", "[From Part 14]"),
-    ("What works especially well", "[From Part 14]"),
-    ("A limitation", "[From Part 14]"),
-    ("A future improvement", "[From Part 14]"),
+    ("A design decision that changed", ""),
+    ("A problem we hit", ""),
+    ("How we resolved it", ""),
+    ("What works especially well", ""),
+    ("A limitation", ""),
+    ("A future improvement", ""),
 ]
 
+# Part 15: the parts each person covered, shown under their name.
 CONTRIBUTIONS = {
-    "brandon": "[From Part 15]",
-    "dagi": "[From Part 15]",
-    "arvin": "[From Part 15]",
-    "kev": "[From Part 15]",
+    "brandon": "Overview | ER Diagram | Relational Schema | Functional Dependencies/Normalization",
+    "dagi": "MySQL Implementation | SQL Queries | Indexing | Query Performance",
+    "arvin": "Transactions/Concurrency | Advanced Feature | Validation/Testing | NoSQL Considerations",
+    "kev": "Database Integration | Design Evolution/Reflection | Team Contributions",
 }
