@@ -30,13 +30,74 @@ def _clip(cx, cy, w, h, tx, ty):
     return cx + dx * t, cy + dy * t
 
 
-def er_svg(tables, fks, layout=None, cols=None, rows=None, width=1260, box_w=None, font=15, row_h=None, pad=90):
+def _hits(x1, y1, x2, y2, r, pad=6):
+    """True if the segment (x1,y1)-(x2,y2) passes through rectangle r (Liang-Barsky)."""
+    rx0, ry0, rx1, ry1 = r[0] - pad, r[1] - pad, r[2] + pad, r[3] + pad
+    dx, dy = x2 - x1, y2 - y1
+    t0, t1 = 0.0, 1.0
+    for p_, q_ in ((-dx, x1 - rx0), (dx, rx1 - x1), (-dy, y1 - ry0), (dy, ry1 - y1)):
+        if p_ == 0:
+            if q_ < 0:
+                return False
+            continue
+        t = q_ / p_
+        if p_ < 0:
+            if t > t1:
+                return False
+            t0 = max(t0, t)
+        else:
+            if t < t0:
+                return False
+            t1 = min(t1, t)
+    return t0 < t1
+
+
+def _elbow(child, parent, lanes, gaps, lane_use, side_use):
+    """Route child -> parent along the empty lanes between columns and rows."""
+    (cc, cr), (pc, pr) = child["pos"], parent["pos"]
+
+    def nudge(key, step=12):
+        k = lane_use.get(key, 0)
+        lane_use[key] = k + 1
+        return ((k + 1) // 2) * step * (1 if k % 2 else -1)
+
+    def port(box, side):
+        k = side_use.get((id(box), side), 0)
+        side_use[(id(box), side)] = k + 1
+        y = box["cy"] + ((k + 1) // 2) * 16 * (1 if k % 2 else -1)
+        x = box["cx"] + (box["w"] / 2 if side == "r" else -box["w"] / 2)
+        return x, y
+
+    go_right = pc > cc or (pc == cc and cc == 0)
+    lane_c = cc if go_right else cc - 1           # lane beside the child
+    lane_p = pc - 1 if go_right else pc            # lane beside the parent, facing the child
+    if pc == cc:
+        lane_p = lane_c
+    sx, sy = port(child, "r" if go_right else "l")
+    ex, ey = port(parent, "l" if (go_right and pc != cc) else "r" if pc != cc else ("r" if go_right else "l"))
+    lx1 = lanes[lane_c] + nudge(("lane", lane_c))
+    if lane_c == lane_p:
+        return f"M{sx:.1f} {sy:.1f} H{lx1:.1f} V{ey:.1f} H{ex:.1f}"
+    gr = min(cr, pr) if pr != cr else cr
+    gy = gaps.get(gr, (sy + ey) / 2) + nudge(("gap", gr))
+    lx2 = lanes[lane_p] + nudge(("lane", lane_p))
+    return f"M{sx:.1f} {sy:.1f} H{lx1:.1f} V{gy:.1f} H{lx2:.1f} V{ey:.1f} H{ex:.1f}"
+
+
+def er_svg(tables, fks, layout=None, cols=None, rows=None, width=1260, box_w=None, font=15, row_h=None, pad=90,
+           all_columns=False, unique_groups=None, row_gap=None, top=40, elbow=False):
     layout = layout or LAYOUT
     cols = cols or COLS
     rows_y = rows or ROWS
     bw = box_w or BOX_W
     rh = row_h or ROW_H
     fk_cols = {(f["table"].upper(), f["column"]) for f in fks}
+    # Columns that are unique only together, e.g. VERSION (ShotID, VersionNumber).
+    group_cols = {}
+    for tname, groups in (unique_groups or {}).items():
+        for g in groups:
+            for col in g:
+                group_cols[(tname.upper(), col)] = True
     boxes = {}
     extra_x = 0
     for t in tables:
@@ -50,7 +111,9 @@ def er_svg(tables, fks, layout=None, cols=None, rows=None, width=1260, box_w=Non
                 role.append("FK")
             if c["key"] == "UNI":
                 role.append("UK")
-            if role:
+            if (name, c["name"]) in group_cols:
+                role.append("UK*")
+            if role or all_columns:
                 rows.append((c["name"], ", ".join(role)))
         h = HEAD + len(rows) * rh + 8
         if name in layout:
@@ -61,6 +124,18 @@ def er_svg(tables, fks, layout=None, cols=None, rows=None, width=1260, box_w=Non
             extra_x += 1
         boxes[name] = {"cx": cx, "cy": cy, "w": bw, "h": h, "rows": rows, "pos": layout.get(name)}
 
+    if row_gap is not None:
+        tallest = {}
+        for b in boxes.values():
+            if b["pos"]:
+                tallest[b["pos"][1]] = max(tallest.get(b["pos"][1], 0), b["h"])
+        tops, y = {}, top
+        for r in sorted(tallest):
+            tops[r] = y
+            y += tallest[r] + row_gap
+        for b in boxes.values():
+            if b["pos"]:
+                b["cy"] = tops[b["pos"][1]] + b["h"] / 2
     height = max(b["cy"] + b["h"] / 2 for b in boxes.values()) + pad
     out = [f'<svg viewBox="0 0 {width} {height:.0f}" class="er" role="img" aria-label="Entity relationship diagram" '
            'preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">',
@@ -71,6 +146,19 @@ def er_svg(tables, fks, layout=None, cols=None, rows=None, width=1260, box_w=Non
            '<path d="M12 10 L26 2 M12 10 L26 10 M12 10 L26 18" stroke="#55585e" stroke-width="1.8" fill="none"/>'
            '<circle cx="6.5" cy="10" r="4" fill="#fff" stroke="#55585e" stroke-width="1.8"/></marker>'
            '</defs>']
+
+    rects = {n: (b["cx"] - b["w"] / 2, b["cy"] - b["h"] / 2, b["cx"] + b["w"] / 2, b["cy"] + b["h"] / 2)
+             for n, b in boxes.items()}
+    # Vertical lanes between columns, horizontal gaps between rows (for routed lines).
+    lanes = {i: (cols[i] + bw / 2 + cols[i + 1] - bw / 2) / 2 for i in range(len(cols) - 1)}
+    row_bottoms, row_tops = {}, {}
+    for b in boxes.values():
+        if b["pos"]:
+            r = b["pos"][1]
+            row_bottoms[r] = max(row_bottoms.get(r, -1e9), b["cy"] + b["h"] / 2)
+            row_tops[r] = min(row_tops.get(r, 1e9), b["cy"] - b["h"] / 2)
+    gaps = {r: (row_bottoms[r] + row_tops[r + 1]) / 2 for r in row_bottoms if r + 1 in row_tops}
+    lane_use, side_use = {}, {}
 
     # Lines first, so boxes sit on top of them.
     for f in fks:
@@ -91,6 +179,9 @@ def er_svg(tables, fks, layout=None, cols=None, rows=None, width=1260, box_w=Non
             x1, y1 = _clip(child["cx"], child["cy"], child["w"], child["h"], parent["cx"], parent["cy"])
             x2, y2 = _clip(parent["cx"], parent["cy"], parent["w"], parent["h"], child["cx"], child["cy"])
             d = f"M{x1:.1f} {y1:.1f} L{x2:.1f} {y2:.1f}"
+            others = [rects[n] for n in rects if n not in (f["table"].upper(), f["ref_table"].upper())]
+            if elbow and any(_hits(x1, y1, x2, y2, r) for r in others):
+                d = _elbow(child, parent, lanes, gaps, lane_use, side_use)
         title = escape(f'{f["table"].upper()}.{f["column"]} → {f["ref_table"].upper()}({f["ref_column"]})')
         out.append(f'<path d="{d}" fill="none" stroke="#8f8b83" stroke-width="1.8" marker-start="url(#many)" marker-end="url(#one)"><title>{title}</title></path>')
 
@@ -125,3 +216,9 @@ PORTRAIT_ROWS = [100, 345, 590, 835]
 def er_svg_portrait(tables, fks):
     return er_svg(tables, fks, layout=PORTRAIT, cols=PORTRAIT_COLS, rows=PORTRAIT_ROWS, width=925, box_w=240,
                   font=18, row_h=29, pad=95)
+
+
+def er_svg_portrait_full(tables, fks, unique_groups=None):
+    """Every column, for the report's complete ER diagram."""
+    return er_svg(tables, fks, layout=PORTRAIT, cols=PORTRAIT_COLS, rows=PORTRAIT_ROWS, width=925, box_w=240,
+                  font=18, row_h=29, pad=95, all_columns=True, unique_groups=unique_groups, row_gap=105, top=30, elbow=True)
