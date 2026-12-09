@@ -31,7 +31,7 @@
   {% for d in demo %}
   <div class="index-row">
     <div>
-      <h3><code>{{ d.name }}</code> <span class="badge badge-draft">Draft</span> <span class="pill {{ 'pill-pass' if d.exists else 'pill-fail' }}">{{ 'Exists' if d.exists else 'Not created' }}</span></h3>
+      <h3><code>{{ d.name }}</code> <span class="pill {{ 'pill-pass' if d.exists else 'pill-fail' }}">{{ 'Exists' if d.exists else 'Not created' }}</span></h3>
       <p><strong>{{ d.table|upper }}({{ d.columns }})</strong> — {{ d.purpose }}</p>
       {{ sql(d.sql) }}
     </div>

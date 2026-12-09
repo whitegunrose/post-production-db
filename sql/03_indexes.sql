@@ -1,5 +1,5 @@
 -- ============================================================
--- 4. Indexes (DRAFT — proposed for the final project)
+-- 4. Indexes
 -- MySQL already indexes every PRIMARY KEY, UNIQUE and FOREIGN KEY
 -- column. These indexes support specific workloads beyond that.
 -- ============================================================

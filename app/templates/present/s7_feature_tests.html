@@ -1,19 +1,21 @@
 {% extends "present/_frame.html" %}
 {% from "present/_m.html" import rtable %}
 {% block screen %}
-<h1 class="headline">A view for coordinators, {{ passed }} of {{ tests|length }} validation tests passing</h1>
+<h1 class="headline">A view for deadline history, and {{ passed }} of {{ tests|length }} validation tests passing</h1>
 <div class="fill" style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; min-height: 0">
   <div class="panel" style="display: flex; flex-direction: column; min-height: 0">
-    <p class="label">Part 10 · View: {{ view_name }} <span class="draft">Draft</span></p>
-    <p style="margin: 0 0 10px; font-size: 16px">Every shot's status, deadline, version count and latest approval in one query, without repeating the joins and subqueries.</p>
+    <p class="label">Part 10 · View: {{ view_name }}</p>
+    <p style="margin: 0 0 8px; font-size: 16px">Joins SHOT, SHOT_DUE_DATE_HISTORY and STAFF, so anyone can review deadline changes, with staff names instead of IDs, without writing the joins.</p>
+    <pre class="code" style="font-size: 13px; padding: 8px 12px; margin-bottom: 8px">{{ view_sql }};</pre>
     <div style="flex: 1; min-height: 0; overflow: auto">{{ rtable(view, small=True) }}</div>
   </div>
   <div class="panel" style="display: flex; flex-direction: column; min-height: 0">
     <p class="label">Part 11 · Validation tests (run live, then rolled back)</p>
     <div style="flex: 1; min-height: 0; overflow: auto">
       <table class="t small"><tbody>
-      {% for r in tests %}<tr><td style="width: 70px"><span class="pill {{ 'pass' if r.passed else 'fail' }}">{{ 'PASS' if r.passed else 'FAIL' }}</span></td><td><strong>{{ r.name }}</strong><br><span class="muted">{{ r.actual }}</span></td></tr>{% endfor %}
+      {% for r in tests %}<tr><td style="width: 70px"><span class="pill {{ 'pass' if r.passed else 'fail' }}">{{ 'PASS' if r.passed else 'FAIL' }}</span></td><td><strong>{{ r.rule }}</strong><br><span class="muted">{{ r.structure }} · {{ r.actual }}</span></td></tr>{% endfor %}
       </tbody></table>
+      {% if extra_total %}<p class="meta">Plus {{ extra_passed }} of {{ extra_total }} additional tests passing (<a href="{{ url_for('validation') }}" target="_blank" rel="noopener">all tests</a>).</p>{% endif %}
     </div>
   </div>
 </div>

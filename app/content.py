@@ -54,10 +54,10 @@ BUSINESS_RULES = [
 ]
 
 CHANGES = [
-    ("Phase 2", "Clip/Employee renamed to Shot/Staff; concrete attributes added; deadline history tables added."),
+    ("Phase 2", "Clip/Employee renamed to Shot/Staff and Video to Project; concrete attributes and deadline history tables added."),
     ("Phase 3", "BOOKING decomposed: room details moved to a new ROOM relation (RoomName → RoomType violated BCNF)."),
     ("Phase 3", "UNIQUE (ShotID, VersionNumber) added to VERSION."),
-    ("Final (draft)", "CHECK constraints, workload indexes and the SHOT_PROGRESS view added."),
+    ("Final", "CHECK constraints, workload indexes, and the SHOT_PROGRESS and vw_shot_deadline_history views added."),
 ]
 
 # Normalization page ------------------------------------------------------
@@ -119,21 +119,21 @@ ER_KEY_POINTS = [
 ]
 
 # ---- Text from the final report (blank values show only their headings) ----
-# Part 12: add each answer (left blank, only the heading shows).
+# Part 12 (from the final report, shortened for the screen)
 NOSQL = {
-    "why_relational": "",
-    "candidate": "",
-    "tradeoff": "",
+    "why_relational": "Projects, clients, staff, shots, versions, assets and bookings have structured relationships. Keys, constraints and transactions keep them consistent.",
+    "candidate": "Extra media asset metadata (resolution, frame rate, audio channels, codec) in a document database such as MongoDB.",
+    "tradeoff": "A flexible schema fits different media types, but keeping it consistent with the relational data is harder. MySQL stays the core.",
 }
 
-# Part 14: add each answer as the second value (left blank, only the heading shows).
+# Part 14 (from the final report, shortened for the screen)
 REFLECTION = [
-    ("A design decision that changed", ""),
-    ("A problem we hit", ""),
-    ("How we resolved it", ""),
-    ("What works especially well", ""),
-    ("A limitation", ""),
-    ("A future improvement", ""),
+    ("A design decision that changed", "Room details moved out of BOOKING into a new ROOM relation, referenced by RoomID."),
+    ("A problem we hit", "Early miscommunication over terms: clip vs. shot, employee vs. staff."),
+    ("How we resolved it", "Standardized one term for each and used it across the whole database."),
+    ("What works especially well", "Deadline history keeps the current deadline simple while preserving every past one."),
+    ("A limitation", "Staff are assigned to projects, not shots; who worked on a shot is known only through versions."),
+    ("A future improvement", "Add SHOT_ASSIGNMENT and SHOT_STATUS_HISTORY tables."),
 ]
 
 # Part 15: the parts each person covered, shown under their name.

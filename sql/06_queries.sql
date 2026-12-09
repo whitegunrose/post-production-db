@@ -74,7 +74,7 @@ JOIN PROJECT AS p         ON pc.ProjectID = p.ProjectID
 WHERE c.ClientName = 'Solace Streaming'
 ORDER BY p.DueDate;
 
--- Query 7: How long did each completed shot take to finish, and was it delivered on time? (DRAFT — from Phase 1 example question E)
+-- Query 7: How long did each completed shot take to finish, and was it delivered on time?
 -- Features: join, calculated result (DATEDIFF), CASE, date condition, ORDER BY
 SELECT p.ProjectTitle,
        s.ShotName,
@@ -90,7 +90,7 @@ JOIN PROJECT AS p ON s.ProjectID = p.ProjectID
 WHERE s.CompletedDate IS NOT NULL
 ORDER BY DaysToComplete DESC;
 
--- Query 8: How many shot versions has each staff member created, and how many of them were approved? (DRAFT — from Phase 1 example question D)
+-- Query 8: How many shot versions has each staff member created, and how many of them were approved?
 -- Features: join, aggregates (COUNT, SUM), GROUP BY, calculated result, ORDER BY
 SELECT st.StaffName,
        st.Department,

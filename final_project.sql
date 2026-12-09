@@ -162,7 +162,7 @@ CREATE TABLE PROJECT_ASSIGNMENT (
 
 -- >>> from sql/02_constraints.sql
 -- ============================================================
--- 3. Additional constraints (DRAFT — proposed for the final project)
+-- 3. Additional constraints
 -- These enforce rules from the Phase 3 "Rules Requiring Later
 -- Validation" table that a CHECK constraint can express.
 -- CHECK constraints are enforced in MySQL 8.0.16 and later.
@@ -185,7 +185,7 @@ ALTER TABLE VERSION
 
 -- >>> from sql/03_indexes.sql
 -- ============================================================
--- 4. Indexes (DRAFT — proposed for the final project)
+-- 4. Indexes
 -- MySQL already indexes every PRIMARY KEY, UNIQUE and FOREIGN KEY
 -- column. These indexes support specific workloads beyond that.
 -- ============================================================
@@ -205,11 +205,28 @@ CREATE INDEX idx_shot_due_status ON SHOT (DueDate, ShotStatus);
 
 -- >>> from sql/04_features.sql
 -- ============================================================
--- 5. Advanced database feature (DRAFT — proposed for the final project)
--- A view that gives coordinators one place to see every shot's
--- progress: its project, status, deadline, how late it is, and
--- its most recent version.
+-- 5. Advanced database features (Part 10)
 -- ============================================================
+
+-- Part 10: vw_shot_deadline_history
+-- One place to review shot deadline changes: the shot, its old and
+-- new due dates, when it changed, the staff member's name (not just
+-- an ID), and the reason. Saves writing the three-table join each time.
+CREATE VIEW vw_shot_deadline_history AS
+SELECT
+    s.ShotID,
+    s.ShotName,
+    h.OldDueDate,
+    h.NewDueDate,
+    h.ChangedDate,
+    st.StaffName AS ChangedBy,
+    h.Reason
+FROM SHOT_DUE_DATE_HISTORY h
+JOIN SHOT s ON h.ShotID = s.ShotID
+LEFT JOIN STAFF st ON h.ChangedBy = st.StaffID;
+
+-- SHOT_PROGRESS: every shot's project, status, deadline, how late it
+-- finished, and its most recent version (listed in Part 1's changes).
 CREATE VIEW SHOT_PROGRESS AS
 SELECT p.ProjectTitle,
        s.ShotID,
@@ -485,7 +502,7 @@ JOIN PROJECT AS p         ON pc.ProjectID = p.ProjectID
 WHERE c.ClientName = 'Solace Streaming'
 ORDER BY p.DueDate;
 
--- Query 7: How long did each completed shot take to finish, and was it delivered on time? (DRAFT — from Phase 1 example question E)
+-- Query 7: How long did each completed shot take to finish, and was it delivered on time?
 -- Features: join, calculated result (DATEDIFF), CASE, date condition, ORDER BY
 SELECT p.ProjectTitle,
        s.ShotName,
@@ -501,7 +518,7 @@ JOIN PROJECT AS p ON s.ProjectID = p.ProjectID
 WHERE s.CompletedDate IS NOT NULL
 ORDER BY DaysToComplete DESC;
 
--- Query 8: How many shot versions has each staff member created, and how many of them were approved? (DRAFT — from Phase 1 example question D)
+-- Query 8: How many shot versions has each staff member created, and how many of them were approved?
 -- Features: join, aggregates (COUNT, SUM), GROUP BY, calculated result, ORDER BY
 SELECT st.StaffName,
        st.Department,
@@ -514,7 +531,7 @@ ORDER BY VersionsCreated DESC, st.StaffName;
 
 -- >>> from sql/07_transaction.sql
 -- ============================================================
--- 8. Transaction example (DRAFT — proposed for the final project)
+-- 8. Transaction example (Part 9): shot deadline extension
 -- Extending a shot's deadline is two changes that belong together:
 --   1. record the change in SHOT_DUE_DATE_HISTORY
 --   2. update SHOT.DueDate
@@ -523,20 +540,46 @@ ORDER BY VersionsCreated DESC, st.StaffName;
 -- ============================================================
 USE post_production_db;
 
--- 8a. Successful transaction: both changes are saved together.
+-- 8a. ROLLBACK: both changes are undone together.
+-- (Run first, so ShotID 3 still has its original due date, December 11.)
 START TRANSACTION;
 
--- Lock the shot's row so no one else can change its deadline
--- until this transaction finishes.
-SELECT ShotID, DueDate
+SELECT ShotID, ShotName, DueDate
 FROM SHOT
 WHERE ShotID = 3
 FOR UPDATE;
 
 INSERT INTO SHOT_DUE_DATE_HISTORY
     (ShotID, OldDueDate, NewDueDate, ChangedDate, ChangedBy, Reason)
-VALUES
-    (3, '2026-12-11', '2026-12-18', '2026-12-07', 3, 'Crowd extension needs another pass.');
+SELECT ShotID, DueDate, '2026-12-18', CURDATE(), 3, 'Additional VFX revisions required.'
+FROM SHOT
+WHERE ShotID = 3;
+
+UPDATE SHOT
+SET DueDate = '2026-12-18'
+WHERE ShotID = 3;
+
+ROLLBACK;
+
+-- Verify: still due 2026-12-11, and no new history row.
+SELECT ShotID, ShotName, DueDate FROM SHOT WHERE ShotID = 3;
+SELECT * FROM SHOT_DUE_DATE_HISTORY WHERE ShotID = 3;
+
+-- 8b. COMMIT: both changes are saved together.
+START TRANSACTION;
+
+-- Lock the shot's row so no one else can change its deadline
+-- until this transaction finishes.
+SELECT ShotID, ShotName, DueDate
+FROM SHOT
+WHERE ShotID = 3
+FOR UPDATE;
+
+INSERT INTO SHOT_DUE_DATE_HISTORY
+    (ShotID, OldDueDate, NewDueDate, ChangedDate, ChangedBy, Reason)
+SELECT ShotID, DueDate, '2026-12-18', CURDATE(), 3, 'Additional VFX revisions required.'
+FROM SHOT
+WHERE ShotID = 3;
 
 UPDATE SHOT
 SET DueDate = '2026-12-18'
@@ -544,22 +587,7 @@ WHERE ShotID = 3;
 
 COMMIT;
 
--- 8b. Rolled-back transaction: both changes are undone together.
-START TRANSACTION;
-
-INSERT INTO SHOT_DUE_DATE_HISTORY
-    (ShotID, OldDueDate, NewDueDate, ChangedDate, ChangedBy, Reason)
-VALUES
-    (9, '2026-12-11', '2026-12-31', '2026-12-07', 3, 'Change that will be cancelled.');
-
-UPDATE SHOT
-SET DueDate = '2026-12-31'
-WHERE ShotID = 9;
-
-ROLLBACK;
-
--- Verify: shot 3 shows the new deadline and its history row;
--- shot 9 still has its original deadline and no new history row.
-SELECT ShotID, ShotName, DueDate FROM SHOT WHERE ShotID IN (3, 9);
-SELECT * FROM SHOT_DUE_DATE_HISTORY WHERE ShotID IN (3, 9);
+-- Verify: now due 2026-12-18, with a matching history row.
+SELECT ShotID, ShotName, DueDate FROM SHOT WHERE ShotID = 3;
+SELECT * FROM SHOT_DUE_DATE_HISTORY WHERE ShotID = 3;
 

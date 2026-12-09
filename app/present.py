@@ -195,96 +195,104 @@ def _cols(result, wanted):
     return {**result, "columns": [result["columns"][i] for i in idx], "rows": [[r[i] for i in idx] for r in result["rows"]]}
 
 
-# ------------------------------------------------- Part 9: the booking race
+# ------------------------------------------- Part 9: the deadline race
+# The report's concurrency problem: two staff members change the deadline
+# of the same shot (ShotID 3) at nearly the same time.
 RACE = {
-    "room": 5, "project": 1, "date": "2026-12-09",
-    "a": {"staff": 1, "label": "Tab A", "start": "10:00", "end": "12:00", "delay": 0.0},
-    "b": {"staff": 2, "label": "Tab B", "start": "10:30", "end": "11:30", "delay": 1.0},
-    "hold": 2.5,
+    "shot": 3, "hold": 2.5,
+    "a": {"staff": 3, "who": "Sofia Ramirez", "new": "2026-12-18", "reason": "Additional VFX revisions required.", "delay": 0.0},
+    "b": {"staff": 9, "who": "Olivia Martin", "new": "2026-12-15", "reason": "Client moved the review earlier.", "delay": 1.0},
 }
 
 
-def _book(staff, start, end, safe, hold, delay, out, key):
-    """One coordinator's booking transaction (same steps as the Transactions page)."""
-    time.sleep(delay)
+def _extend(cfg, safe, out, key):
+    """One staff member's deadline-extension transaction (the report's Part 9 steps)."""
+    time.sleep(cfg["delay"])
     conn = db.connect(autocommit=False)
     log = TxLog(conn)
-    lock = " FOR UPDATE" if safe else ""
-    room, project = RACE["room"], RACE["project"]
-    booking_id = None
+    shot = RACE["shot"]
+    hist_id, old = None, None
     try:
         conn.begin()
         log.note("Begin", "START TRANSACTION")
         if safe:
-            s = log.step("Lock the room", "SELECT RoomID, RoomName FROM ROOM WHERE RoomID = %s FOR UPDATE", (room,))
-            if s["error"]:
-                raise RuntimeError("Could not lock the room.")
+            s = log.step("Lock the shot and read its due date",
+                         "SELECT ShotID, DueDate FROM SHOT WHERE ShotID = %s FOR UPDATE", (shot,))
         else:
-            log.note("Lock the room", "Skipped: no lock in unsafe mode")
-        s = log.step("Check for an overlapping booking",
-                     "SELECT BookingID, StartTime, EndTime FROM BOOKING WHERE RoomID = %s AND StartTime < %s AND EndTime > %s" + lock,
-                     (room, end, start))
-        if s["error"] or s["rows"]:
-            raise RuntimeError("Room already booked for part of that time.")
-        time.sleep(hold)
-        s = log.step("Save the booking",
-                     "INSERT INTO BOOKING (ProjectID, StaffID, RoomID, StartTime, EndTime) VALUES (%s, %s, %s, %s, %s)",
-                     (project, staff, room, start, end))
+            s = log.step("Read the due date (no lock)", "SELECT ShotID, DueDate FROM SHOT WHERE ShotID = %s", (shot,))
+        if s["error"] or not s["rows"]:
+            raise RuntimeError("Could not read the shot.")
+        old = s["rows"][0][1]
+        s["label"] += f" · {old}"
+        time.sleep(RACE["hold"])
+        s = log.step("Record the change in the history",
+                     "INSERT INTO SHOT_DUE_DATE_HISTORY (ShotID, OldDueDate, NewDueDate, ChangedDate, ChangedBy, Reason) "
+                     "VALUES (%s, %s, %s, CURDATE(), %s, %s)", (shot, old, cfg["new"], cfg["staff"], cfg["reason"]))
         if s["error"]:
-            raise RuntimeError("Insert failed.")
+            raise RuntimeError("History insert failed.")
         with conn.cursor() as cur:
             cur.execute("SELECT LAST_INSERT_ID()")
-            booking_id = cur.fetchone()[0]
+            hist_id = cur.fetchone()[0]
+        s = log.step("Update the shot's due date", "UPDATE SHOT SET DueDate = %s WHERE ShotID = %s", (cfg["new"], shot))
+        if s["error"]:
+            raise RuntimeError("Update failed.")
         conn.commit()
-        log.note("COMMIT", "Booking saved")
+        log.note("COMMIT", f"Deadline set to {cfg['new']}")
         log.outcome = "committed"
     except RuntimeError as e:
         conn.rollback()
+        hist_id = None
         log.note("ROLLBACK", str(e))
         log.outcome = "failed"
     except pymysql.MySQLError as e:
         conn.rollback()
+        hist_id = None
         info = db.error_info(e)
         log.note("ROLLBACK", f"MySQL error {info['code']}: {info['message']}")
         log.outcome = "failed"
     finally:
         conn.close()
-    out[key] = {"log": log, "id": booking_id}
+    out[key] = {"log": log, "hist": hist_id, "old": old}
 
 
 def _s6():
     if request.method != "POST":
         return {"race": None, "mode": request.args.get("mode", "safe"), "R": RACE}
     safe = request.form.get("mode", "safe") == "safe"
-    d = RACE["date"]
+    shot = RACE["shot"]
+    original = db.run("SELECT DueDate FROM SHOT WHERE ShotID = %s", (shot,))["rows"][0][0]
     out = {}
-    threads = [
-        threading.Thread(target=_book, args=(RACE[k]["staff"], f"{d} {RACE[k]['start']}:00", f"{d} {RACE[k]['end']}:00",
-                                             safe, RACE["hold"], RACE[k]["delay"], out, k))
-        for k in ("a", "b")
-    ]
+    threads = [threading.Thread(target=_extend, args=(RACE[k], safe, out, k)) for k in ("a", "b")]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    overlaps = db.run(OVERLAP_SQL)
+    created = [out[k]["hist"] for k in ("a", "b") if out.get(k) and out[k]["hist"]]
+    final = db.run("SELECT ShotID, ShotName, DueDate FROM SHOT WHERE ShotID = %s", (shot,))
+    history = db.run("SELECT ShotHistoryID, OldDueDate, NewDueDate, ChangedBy, Reason FROM SHOT_DUE_DATE_HISTORY "
+                     "WHERE ShotHistoryID IN (" + ",".join(["%s"] * len(created)) + ") ORDER BY ShotHistoryID", created) if created else None
+    # Lost update: both read the same old date, so the second change silently replaced the first.
+    lost = len(created) == 2 and out["a"]["old"] == out["b"]["old"]
     # Put the data back the way it was so the race can be run again.
-    created = [out[k]["id"] for k in ("a", "b") if out.get(k) and out[k]["id"]]
     if created:
-        db.run("DELETE FROM BOOKING WHERE BookingID IN (" + ",".join(["%s"] * len(created)) + ")", created)
-    double = len(created) == 2
-    return {"race": out, "mode": "safe" if safe else "unsafe", "overlaps": overlaps, "double": double,
-            "created": created, "R": RACE}
+        db.run("DELETE FROM SHOT_DUE_DATE_HISTORY WHERE ShotHistoryID IN (" + ",".join(["%s"] * len(created)) + ")", created)
+    db.run("UPDATE SHOT SET DueDate = %s WHERE ShotID = %s", (original, shot))
+    return {"race": out, "mode": "safe" if safe else "unsafe", "final": final, "history": history,
+            "lost": lost, "original": original, "R": RACE}
 
 
 def _s7():
-    view_name = (sqlfiles.view_names() or ["SHOT_PROGRESS"])[0]
+    names = sqlfiles.view_names()
+    view_name = next((v for v in names if v.lower() == "vw_shot_deadline_history"), names[0] if names else "")
     real = db.resolve_table(view_name) or view_name
-    view = db.run(f"SELECT ShotName, ShotStatus, DueDate, VersionCount, LatestApproval FROM `{real}` "
-                  "ORDER BY DueDate")
+    view_sql = f"SELECT * FROM {view_name} ORDER BY ShotID, ChangedDate"
+    view = db.run(f"SELECT * FROM `{real}` ORDER BY ShotID, ChangedDate")
     results = [run_test(t) for t in sqlfiles.tests()]
-    return {"view_name": view_name.upper(), "view": view, "tests": results,
-            "passed": sum(r["passed"] for r in results), "nosql": content.NOSQL}
+    report_tests = [r for r in results if r["num"] <= 5]
+    extra = [r for r in results if r["num"] > 5]
+    return {"view_name": view_name, "view_sql": view_sql, "view": view, "tests": report_tests,
+            "extra_passed": sum(r["passed"] for r in extra), "extra_total": len(extra),
+            "passed": sum(r["passed"] for r in report_tests), "nosql": content.NOSQL}
 
 
 def _s8():

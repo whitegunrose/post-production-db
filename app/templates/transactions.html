@@ -49,10 +49,10 @@
   <p>Two changes that must succeed or fail together: <strong>(a)</strong> add a row to <code>SHOT_DUE_DATE_HISTORY</code>, and <strong>(b)</strong> update <code>SHOT.DueDate</code>.
      If only (a) succeeded, the history would show a deadline change that never happened. If only (b) succeeded, a deadline would change with no record of who changed it or why.</p>
   <form method="post" action="{{ url_for('tx_deadline') }}" class="form-grid">
-    <label><span>Shot</span><select name="shot_id">{% for s in o.shots %}<option value="{{ s[0] }}" {{ 'selected' if form.get('shot_id') == s[0]|string }}>{{ s[1] }} — due {{ s[2] }} ({{ s[4] }})</option>{% endfor %}</select></label>
+    <label><span>Shot</span><select name="shot_id">{% for s in o.shots %}<option value="{{ s[0] }}" {{ 'selected' if form.get('shot_id', '3') == s[0]|string }}>{{ s[1] }} — due {{ s[2] }} ({{ s[4] }})</option>{% endfor %}</select></label>
     <label><span>New due date</span><input type="date" name="new_due" value="{{ form.get('new_due', '2026-12-18') }}" required></label>
     <label><span>Changed by</span><select name="changed_by">{% for s in o.staff %}<option value="{{ s[0] }}" {{ 'selected' if form.get('changed_by', '3') == s[0]|string }}>{{ s[1] }} ({{ s[2] }})</option>{% endfor %}</select></label>
-    <label><span>Reason</span><input type="text" name="reason" value="{{ form.get('reason', 'Client requested changes.') }}"></label>
+    <label><span>Reason</span><input type="text" name="reason" value="{{ form.get('reason', 'Additional VFX revisions required.') }}"></label>
     <fieldset class="choices"><legend>How should it end?</legend>
       <label><input type="radio" name="outcome" value="commit" {{ 'checked' if form.get('outcome', 'commit') == 'commit' }}> COMMIT: save both changes</label>
       <label><input type="radio" name="outcome" value="rollback" {{ 'checked' if form.get('outcome') == 'rollback' }}> ROLLBACK: cancel after both steps</label>

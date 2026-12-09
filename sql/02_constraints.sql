@@ -1,5 +1,5 @@
 -- ============================================================
--- 3. Additional constraints (DRAFT — proposed for the final project)
+-- 3. Additional constraints
 -- These enforce rules from the Phase 3 "Rules Requiring Later
 -- Validation" table that a CHECK constraint can express.
 -- CHECK constraints are enforced in MySQL 8.0.16 and later.

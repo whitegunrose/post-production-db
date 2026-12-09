@@ -1,5 +1,5 @@
 -- ============================================================
--- 8. Transaction example (DRAFT — proposed for the final project)
+-- 8. Transaction example (Part 9): shot deadline extension
 -- Extending a shot's deadline is two changes that belong together:
 --   1. record the change in SHOT_DUE_DATE_HISTORY
 --   2. update SHOT.DueDate
@@ -8,20 +8,46 @@
 -- ============================================================
 USE post_production_db;
 
--- 8a. Successful transaction: both changes are saved together.
+-- 8a. ROLLBACK: both changes are undone together.
+-- (Run first, so ShotID 3 still has its original due date, December 11.)
 START TRANSACTION;
 
--- Lock the shot's row so no one else can change its deadline
--- until this transaction finishes.
-SELECT ShotID, DueDate
+SELECT ShotID, ShotName, DueDate
 FROM SHOT
 WHERE ShotID = 3
 FOR UPDATE;
 
 INSERT INTO SHOT_DUE_DATE_HISTORY
     (ShotID, OldDueDate, NewDueDate, ChangedDate, ChangedBy, Reason)
-VALUES
-    (3, '2026-12-11', '2026-12-18', '2026-12-07', 3, 'Crowd extension needs another pass.');
+SELECT ShotID, DueDate, '2026-12-18', CURDATE(), 3, 'Additional VFX revisions required.'
+FROM SHOT
+WHERE ShotID = 3;
+
+UPDATE SHOT
+SET DueDate = '2026-12-18'
+WHERE ShotID = 3;
+
+ROLLBACK;
+
+-- Verify: still due 2026-12-11, and no new history row.
+SELECT ShotID, ShotName, DueDate FROM SHOT WHERE ShotID = 3;
+SELECT * FROM SHOT_DUE_DATE_HISTORY WHERE ShotID = 3;
+
+-- 8b. COMMIT: both changes are saved together.
+START TRANSACTION;
+
+-- Lock the shot's row so no one else can change its deadline
+-- until this transaction finishes.
+SELECT ShotID, ShotName, DueDate
+FROM SHOT
+WHERE ShotID = 3
+FOR UPDATE;
+
+INSERT INTO SHOT_DUE_DATE_HISTORY
+    (ShotID, OldDueDate, NewDueDate, ChangedDate, ChangedBy, Reason)
+SELECT ShotID, DueDate, '2026-12-18', CURDATE(), 3, 'Additional VFX revisions required.'
+FROM SHOT
+WHERE ShotID = 3;
 
 UPDATE SHOT
 SET DueDate = '2026-12-18'
@@ -29,21 +55,6 @@ WHERE ShotID = 3;
 
 COMMIT;
 
--- 8b. Rolled-back transaction: both changes are undone together.
-START TRANSACTION;
-
-INSERT INTO SHOT_DUE_DATE_HISTORY
-    (ShotID, OldDueDate, NewDueDate, ChangedDate, ChangedBy, Reason)
-VALUES
-    (9, '2026-12-11', '2026-12-31', '2026-12-07', 3, 'Change that will be cancelled.');
-
-UPDATE SHOT
-SET DueDate = '2026-12-31'
-WHERE ShotID = 9;
-
-ROLLBACK;
-
--- Verify: shot 3 shows the new deadline and its history row;
--- shot 9 still has its original deadline and no new history row.
-SELECT ShotID, ShotName, DueDate FROM SHOT WHERE ShotID IN (3, 9);
-SELECT * FROM SHOT_DUE_DATE_HISTORY WHERE ShotID IN (3, 9);
+-- Verify: now due 2026-12-18, with a matching history row.
+SELECT ShotID, ShotName, DueDate FROM SHOT WHERE ShotID = 3;
+SELECT * FROM SHOT_DUE_DATE_HISTORY WHERE ShotID = 3;
